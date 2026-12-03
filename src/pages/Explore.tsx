@@ -21,7 +21,6 @@ import { countries } from '../data/countries';
 
 import {
   countryName,
-  featureCenter,
   features,
   type GeoFeature,
 } from '../components/globe/geo';
@@ -76,15 +75,6 @@ export function Explore({
     setSelectedId(id);
     setQuery(countryName(country));
     setSearchOpen(false);
-
-    const center = featureCenter(id);
-
-    if (center) {
-      globeRef.current?.focusOn(
-        center[0],
-        center[1]
-      );
-    }
   };
 
   const clearSelection = () => {
@@ -324,22 +314,6 @@ export function Explore({
                   country dataset in a later update.
                 </p>
               </div>
-
-              <button
-                className="country-focus-button"
-                onClick={() => {
-                  const center = featureCenter(selectedId!);
-
-                  if (center) {
-                    globeRef.current?.focusOn(
-                      center[0],
-                      center[1]
-                    );
-                  }
-                }}
-              >
-                Focus on {selectedName}
-              </button>
             </div>
           ) : (
             <div className="explore-empty">
