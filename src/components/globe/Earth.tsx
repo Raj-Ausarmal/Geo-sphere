@@ -1,6 +1,5 @@
 
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
-import { Stars } from '@react-three/drei';
 import { forwardRef, useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 
@@ -21,6 +20,7 @@ type EarthProps = {
 export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
   function Earth({ highlight, onCountry, reset }, ref) {
     const [hovered, setHovered] = useState<number | undefined>();
+
     const geoTexture = useMemo(
       () => createGeoTexture(highlight ?? hovered),
       [highlight, hovered]
@@ -55,8 +55,11 @@ export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
 
     const move = (e: ThreeEvent<PointerEvent>) => {
       const country = getCountry(e);
+      const countryId = country ? Number(country.id) : undefined;
 
-      setHovered(country ? Number(country.id) : undefined);
+      setHovered(previous =>
+        previous === countryId ? previous : countryId
+      );
 
       document.body.style.cursor = country
         ? 'pointer'
@@ -83,15 +86,6 @@ export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
           color="#EAF6FF"
         />
 
-        <Stars
-          radius={90}
-          depth={40}
-          count={2500}
-          factor={2}
-          saturation={0}
-        />
-
-        {/* Natural Earth country texture: reliable at all longitudes/seams. */}
         <mesh
           onClick={click}
           onPointerMove={move}
