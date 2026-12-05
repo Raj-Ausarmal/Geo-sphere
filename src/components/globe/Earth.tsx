@@ -1,10 +1,13 @@
 
 import { Canvas, type ThreeEvent } from '@react-three/fiber';
-import { forwardRef, useEffect, useMemo, useState } from 'react';
+import { forwardRef, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
 import { featureAt } from './geo';
-import { createGeoTexture } from './geoTexture';
+import {
+  createGeoTexture,
+  updateGeoTexture,
+} from './geoTexture';
 
 import {
   GlobeControls,
@@ -20,13 +23,35 @@ type EarthProps = {
 export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
   function Earth({ highlight, onCountry, reset }, ref) {
     const [hovered, setHovered] = useState<number | undefined>();
+    const textureRef = useRef<THREE.CanvasTexture | null>(null);
+    const activeRef = useRef<number | undefined>(undefined);
 
-    const geoTexture = useMemo(
-      () => createGeoTexture(highlight ?? hovered),
-      [highlight, hovered]
-    );
+    useEffect(() => {
+      const texture = createGeoTexture(highlight);
+      textureRef.current = texture;
+      activeRef.current = highlight;
 
-    useEffect(() => () => geoTexture.dispose(), [geoTexture]);
+      return () => {
+        texture.dispose();
+        textureRef.current = null;
+      };
+    }, []);
+
+    useEffect(() => {
+      const texture = textureRef.current;
+      if (!texture) return;
+
+      updateGeoTexture(texture, activeRef.current, highlight);
+      activeRef.current = highlight;
+    }, [highlight]);
+
+    useEffect(() => {
+      const texture = textureRef.current;
+      if (!texture) return;
+
+      updateGeoTexture(texture, activeRef.current, hovered);
+      activeRef.current = hovered;
+    }, [hovered]);
 
     const getCountry = (
       e: ThreeEvent<MouseEvent | PointerEvent>
@@ -36,9 +61,7 @@ export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
       const lat = THREE.MathUtils.radToDeg(Math.asin(p.y));
 
       const lon =
-        THREE.MathUtils.radToDeg(
-          Math.atan2(p.z, -p.x)
-        ) - 180;
+        THREE.MathUtils.radToDeg(Math.atan2(p.z, -p.x)) - 180;
 
       return featureAt(((lon + 540) % 360) - 180, lat);
     };
@@ -61,9 +84,7 @@ export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
         previous === countryId ? previous : countryId
       );
 
-      document.body.style.cursor = country
-        ? 'pointer'
-        : 'default';
+      document.body.style.cursor = country ? 'pointer' : 'default';
     };
 
     const leave = () => {
@@ -93,7 +114,12 @@ export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
         >
           <sphereGeometry args={[2, 128, 128]} />
           <meshStandardMaterial
-            map={geoTexture}
+            ref={(material) => {
+              if (material && textureRef.current) {
+                material.map = textureRef.current;
+                material.needsUpdate = true;
+              }
+            }}
             roughness={0.76}
             metalness={0.02}
           />

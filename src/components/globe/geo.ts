@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 import {
+  geoBounds,
   geoCentroid,
   geoContains,
 } from 'd3-geo';
@@ -32,6 +33,41 @@ export const features = (
   }
 ).features;
 
+const countryBounds = features.map(country => {
+  const [[west, south], [east, north]] =
+    geoBounds(country as any);
+
+  return {
+    country,
+    west,
+    south,
+    east,
+    north,
+  };
+});
+
+let lastCountry: GeoFeature | undefined;
+
+const normalizeLongitude = (lon: number) =>
+  ((lon + 180) % 360 + 360) % 360 - 180;
+
+const isInsideBounds = (
+  lon: number,
+  lat: number,
+  bounds: (typeof countryBounds)[number]
+) => {
+  const longitudeInside =
+    bounds.west <= bounds.east
+      ? lon >= bounds.west && lon <= bounds.east
+      : lon >= bounds.west || lon <= bounds.east;
+
+  return (
+    longitudeInside &&
+    lat >= bounds.south &&
+    lat <= bounds.north
+  );
+};
+
 export const lonLatToVector = (
   lon: number,
   lat: number,
@@ -51,9 +87,32 @@ export function featureAt(
   lon: number,
   lat: number
 ) {
-  return features.find(
-    country => geoContains(country as any, [lon, lat])
+  const normalizedLon = normalizeLongitude(lon);
+
+  if (
+    lastCountry &&
+    geoContains(lastCountry as any, [
+      normalizedLon,
+      lat,
+    ])
+  ) {
+    return lastCountry;
+  }
+
+  const candidates = countryBounds.filter(bounds =>
+    isInsideBounds(normalizedLon, lat, bounds)
   );
+
+  const found = candidates.find(({ country }) =>
+    geoContains(country as any, [
+      normalizedLon,
+      lat,
+    ])
+  )?.country;
+
+  lastCountry = found;
+
+  return found;
 }
 
 export function countryName(
