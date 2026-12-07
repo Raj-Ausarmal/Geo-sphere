@@ -25,10 +25,12 @@ export function Game({
   const { mode, difficulty, region } = useGameStore();
 
   const globeRef = useRef<GlobeControlsHandle>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishedRef = useRef(false);
 
   const questions = useMemo(
-    () => pool(region, difficulty).slice(0, 10),
-    [region, difficulty]
+    () => pool(region, difficulty, mode).slice(0, 10),
+    [region, difficulty, mode]
   );
 
   const [idx, setIdx] = useState(0);
@@ -45,63 +47,37 @@ export function Game({
     ? ((idx + 1) / questions.length) * 100
     : 0;
 
-  const q = useMemo(
-    () =>
-      country && mode !== 'locator'
-        ? question(country, mode)
-        : undefined,
-    [country, mode]
-  );
+  const q = useMemo(() => {
+    if (!country || mode === 'locator') return undefined;
 
-  useEffect(() => {
-    setSeconds(45);
-    setFeedback(undefined);
-  }, [idx]);
-
-  useEffect(() => {
-    if (feedback) return;
-
-    const timer = setInterval(() => {
-      setSeconds(s => (s <= 1 ? 0 : s - 1));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [feedback]);
-
-  useEffect(() => {
-    if (seconds === 0 && !feedback) answer(false);
-  }, [seconds, feedback]);
-
-  if (!country) {
-    onFinish({
-      score,
-      correct,
-      total: questions.length,
-    });
-    return null;
-  }
+    return question(country, mode);
+  }, [country, mode]);
 
   const advance = () => {
-    if (idx + 1 === questions.length) {
-      onFinish({
-        score,
-        correct,
-        total: questions.length,
-      });
+    if (idx + 1 >= questions.length) {
+      if (!finishedRef.current) {
+        finishedRef.current = true;
+
+        onFinish({
+          score,
+          correct,
+          total: questions.length,
+        });
+      }
     } else {
       setIdx(i => i + 1);
     }
   };
 
   const answer = (ok: boolean) => {
-    if (feedback) return;
+    if (feedback || finishedRef.current || !country) return;
 
     setAnswered(a => a + 1);
 
     setFeedback(
       ok
-        ? 'Correct — excellent work.'
-        : 'Not quite — here is the answer.'
+        ? 'Correct — excellent work!'
+        : 'Not quite — here is the correct answer.'
     );
 
     if (ok) {
@@ -112,13 +88,83 @@ export function Game({
       setStreak(0);
     }
 
-    setTimeout(advance, 1100);
+    timeoutRef.current = setTimeout(() => {
+      if (idx + 1 >= questions.length) {
+        finishedRef.current = true;
+
+        onFinish({
+          score: score + (ok ? 100 + streak * 25 : 0),
+          correct: correct + (ok ? 1 : 0),
+          total: questions.length,
+        });
+      } else {
+        setIdx(i => i + 1);
+      }
+    }, 1200);
   };
 
-  const selected = (id: number) => answer(id === country.id);
+  useEffect(() => {
+    setSeconds(45);
+    setFeedback(undefined);
 
-  const pick = (v: string) =>
-    answer(v === (mode === 'capital' ? country.capital : country.code));
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [idx]);
+
+  useEffect(() => {
+    if (feedback || finishedRef.current) return;
+
+    const timer = setInterval(() => {
+      setSeconds(s => Math.max(0, s - 1));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [feedback, idx]);
+
+  useEffect(() => {
+    if (seconds === 0 && !feedback && !finishedRef.current) {
+      answer(false);
+    }
+  }, [seconds, feedback]);
+
+  useEffect(() => {
+    if (!country && !finishedRef.current) {
+      finishedRef.current = true;
+
+      onFinish({
+        score,
+        correct,
+        total: questions.length,
+      });
+    }
+  }, [country, score, correct, questions.length, onFinish]);
+
+  const selected = (id: number) => {
+    answer(id === country?.id);
+  };
+
+  const pick = (value: string) => {
+    if (!country) return;
+
+    answer(
+      value === (
+        mode === 'capital'
+          ? country.capital
+          : mode === 'flag'
+            ? country.code
+            : mode === 'continent'
+              ? country.region
+              : q?.answer
+      )
+    );
+  };
+
+  if (!country) return null;
+
+  const showOptions = mode === 'capital' || mode === 'flag';
 
   return (
     <main className="game">
@@ -140,6 +186,7 @@ export function Game({
           <span>
             Question {idx + 1} of {questions.length}
           </span>
+
           <span>{Math.round(progress)}%</span>
         </div>
 
@@ -203,16 +250,14 @@ export function Game({
             total={questions.length}
           />
 
-          {mode !== 'locator' && q && (
+          {showOptions && q && (
             <AnswerOptions
               options={q.choices}
               mode={mode}
               onPick={pick}
               answer={
                 feedback
-                  ? mode === 'capital'
-                    ? country.capital
-                    : country.code
+                  ? q.answer
                   : undefined
               }
               disabled={!!feedback}
@@ -228,8 +273,12 @@ export function Game({
                   : 'feedback'
             }
             style={{
-              fontSize: feedback?.startsWith('Correct') ? '32px' : '16px',
-              fontWeight: feedback?.startsWith('Correct') ? 700 : 400,
+              fontSize: feedback?.startsWith('Correct')
+                ? '32px'
+                : '16px',
+              fontWeight: feedback?.startsWith('Correct')
+                ? 700
+                : 400,
               lineHeight: 1.3,
             }}
           >
