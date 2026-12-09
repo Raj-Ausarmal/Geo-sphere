@@ -1,9 +1,14 @@
 
 import { useState } from 'react';
+
 import { Home } from './pages/Home';
 import { Game } from './pages/Game';
 import { Explore } from './pages/Explore';
+
 import { ResultsScreen } from './components/game/ResultsScreen';
+import { useProgressStore } from './store/progressStore';
+
+import type { GameReward } from './store/progressStore';
 
 type Screen = 'home' | 'explore' | 'game' | 'results';
 
@@ -15,6 +20,8 @@ export default function App() {
     correct: 0,
     total: 10,
   });
+
+  const [reward, setReward] = useState<GameReward | null>(null);
 
   if (screen === 'home') {
     return (
@@ -33,6 +40,7 @@ export default function App() {
     return (
       <ResultsScreen
         {...result}
+        reward={reward}
         onRestart={() => setScreen('game')}
         onHome={() => setScreen('home')}
       />
@@ -43,6 +51,12 @@ export default function App() {
     <Game
       onFinish={nextResult => {
         setResult(nextResult);
+
+        const nextReward = useProgressStore
+          .getState()
+          .recordGame(nextResult);
+
+        setReward(nextReward);
         setScreen('results');
       }}
     />
