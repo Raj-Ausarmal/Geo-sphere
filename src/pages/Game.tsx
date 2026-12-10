@@ -11,6 +11,7 @@ import { Timer } from '../components/game/Timer';
 import { AnswerOptions } from '../components/game/AnswerOptions';
 
 import { useGameStore } from '../store/gameStore';
+import { useProgressStore } from '../store/progressStore';
 import { pool, question } from '../utils/game';
 
 export function Game({
@@ -23,6 +24,10 @@ export function Game({
   }) => void;
 }) {
   const { mode, difficulty, region } = useGameStore();
+
+  const discoverCountry = useProgressStore(
+    state => state.discoverCountry
+  );
 
   const globeRef = useRef<GlobeControlsHandle>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -81,6 +86,8 @@ export function Game({
     );
 
     if (ok) {
+      discoverCountry(country.id);
+
       setCorrect(c => c + 1);
       setScore(s => s + 100 + streak * 25);
       setStreak(s => s + 1);
@@ -255,11 +262,7 @@ export function Game({
               options={q.choices}
               mode={mode}
               onPick={pick}
-              answer={
-                feedback
-                  ? q.answer
-                  : undefined
-              }
+              answer={feedback ? q.answer : undefined}
               disabled={!!feedback}
             />
           )}

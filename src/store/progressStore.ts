@@ -1,6 +1,7 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { countries } from '../data/countries';
 
 export const LEVELS = [
   { level: 1, title: 'Novice Explorer', xp: 0 },
@@ -22,6 +23,10 @@ export const ACHIEVEMENTS = [
   { id: 'ten_games', title: 'World Traveller', description: 'Complete 10 games.', icon: '✈️' },
   { id: 'hundred_correct', title: 'Geography Genius', description: 'Answer 100 questions correctly.', icon: '🎓' },
   { id: 'level_five', title: 'World Explorer', description: 'Reach level 5.', icon: '👑' },
+  { id: 'discover_10', title: 'Curious Explorer', description: 'Discover 10 countries.', icon: '🗺️' },
+  { id: 'discover_25', title: 'Global Traveller', description: 'Discover 25 countries.', icon: '🌎' },
+  { id: 'discover_50', title: 'Atlas Collector', description: 'Discover 50 countries.', icon: '🌐' },
+  { id: 'discover_all', title: 'Master of the World', description: 'Discover every available country.', icon: '🏅' },
 ];
 
 export function getLevelInfo(totalXP: number) {
@@ -35,10 +40,7 @@ export function getLevelInfo(totalXP: number) {
     ...current,
     nextXP: next?.xp ?? current.xp,
     progress: next
-      ? Math.min(
-          100,
-          ((totalXP - current.xp) / (next.xp - current.xp)) * 100
-        )
+      ? Math.min(100, ((totalXP - current.xp) / (next.xp - current.xp)) * 100)
       : 100,
     remaining: next ? Math.max(0, next.xp - totalXP) : 0,
   };
@@ -59,12 +61,19 @@ type ProgressState = {
   totalQuestions: number;
   bestScore: number;
   achievements: string[];
+  discoveredCountryIds: number[];
 
   recordGame: (result: {
     score: number;
     correct: number;
     total: number;
   }) => GameReward;
+
+  discoverCountry: (countryId: number) => {
+    newlyDiscovered: boolean;
+    xpEarned: number;
+    newAchievements: string[];
+  };
 };
 
 export const useProgressStore = create<ProgressState>()(
@@ -76,6 +85,71 @@ export const useProgressStore = create<ProgressState>()(
       totalQuestions: 0,
       bestScore: 0,
       achievements: [],
+      discoveredCountryIds: [],
+
+      discoverCountry: countryId => {
+        const previous = get();
+
+        if (
+          !countries.some(country => country.id === countryId) ||
+          previous.discoveredCountryIds.includes(countryId)
+        ) {
+          return {
+            newlyDiscovered: false,
+            xpEarned: 0,
+            newAchievements: [],
+          };
+        }
+
+        const discoveredCountryIds = [
+          ...previous.discoveredCountryIds,
+          countryId,
+        ];
+
+        const count = discoveredCountryIds.length;
+        let xpEarned = 25;
+
+        const unlocked = new Set(previous.achievements);
+
+        if (count >= 10 && !unlocked.has('discover_10')) {
+          unlocked.add('discover_10');
+          xpEarned += 100;
+        }
+
+        if (count >= 25 && !unlocked.has('discover_25')) {
+          unlocked.add('discover_25');
+          xpEarned += 250;
+        }
+
+        if (count >= 50 && !unlocked.has('discover_50')) {
+          unlocked.add('discover_50');
+          xpEarned += 500;
+        }
+
+        if (
+          count === countries.length &&
+          !unlocked.has('discover_all')
+        ) {
+          unlocked.add('discover_all');
+          xpEarned += 1000;
+        }
+
+        const newAchievements = [...unlocked].filter(
+          id => !previous.achievements.includes(id)
+        );
+
+        set({
+          discoveredCountryIds,
+          totalXP: previous.totalXP + xpEarned,
+          achievements: [...unlocked],
+        });
+
+        return {
+          newlyDiscovered: true,
+          xpEarned,
+          newAchievements,
+        };
+      },
 
       recordGame: result => {
         const previous = get();
@@ -132,4 +206,3 @@ export const useProgressStore = create<ProgressState>()(
     }
   )
 );
-
