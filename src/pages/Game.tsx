@@ -1,6 +1,12 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 
 import { Earth } from '../components/globe/Earth';
 import type { GlobeControlsHandle } from '../components/globe/GlobeControls';
@@ -13,6 +19,13 @@ import { AnswerOptions } from '../components/game/AnswerOptions';
 import { useGameStore } from '../store/gameStore';
 import { useProgressStore } from '../store/progressStore';
 import { pool, question } from '../utils/game';
+
+import {
+  getSoundEnabled,
+  setSoundEnabled,
+  playCorrectSound,
+  playWrongSound,
+} from '../utils/sounds';
 
 export function Game({
   onFinish,
@@ -32,6 +45,14 @@ export function Game({
   const globeRef = useRef<GlobeControlsHandle>(null);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishedRef = useRef(false);
+
+  const [soundOn, setSoundOn] = useState(getSoundEnabled);
+
+  const toggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundEnabled(next);
+  };
 
   const questions = useMemo(
     () => pool(region, difficulty, mode).slice(0, 10),
@@ -58,22 +79,6 @@ export function Game({
     return question(country, mode);
   }, [country, mode]);
 
-  const advance = () => {
-    if (idx + 1 >= questions.length) {
-      if (!finishedRef.current) {
-        finishedRef.current = true;
-
-        onFinish({
-          score,
-          correct,
-          total: questions.length,
-        });
-      }
-    } else {
-      setIdx(i => i + 1);
-    }
-  };
-
   const answer = (ok: boolean) => {
     if (feedback || finishedRef.current || !country) return;
 
@@ -86,12 +91,14 @@ export function Game({
     );
 
     if (ok) {
+      playCorrectSound();
       discoverCountry(country.id);
 
       setCorrect(c => c + 1);
       setScore(s => s + 100 + streak * 25);
       setStreak(s => s + 1);
     } else {
+      playWrongSound();
       setStreak(0);
     }
 
@@ -241,6 +248,14 @@ export function Game({
               onClick={() => globeRef.current?.zoomOut()}
             >
               <ZoomOut />
+            </button>
+
+            <button
+              aria-label={soundOn ? 'Mute sounds' : 'Enable sounds'}
+              title={soundOn ? 'Mute sounds' : 'Enable sounds'}
+              onClick={toggleSound}
+            >
+              {soundOn ? <Volume2 /> : <VolumeX />}
             </button>
           </div>
 

@@ -14,6 +14,8 @@ import {
   type GlobeControlsHandle,
 } from './GlobeControls';
 
+import { playCountryClick } from '../../utils/sounds';
+
 type EarthProps = {
   highlight?: number;
   onCountry?: (id: number) => void;
@@ -72,6 +74,7 @@ export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
       const country = getCountry(e);
 
       if (country) {
+        playCountryClick();
         onCountry?.(Number(country.id));
       }
     };
