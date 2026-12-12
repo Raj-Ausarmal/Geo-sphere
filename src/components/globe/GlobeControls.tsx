@@ -1,12 +1,14 @@
-
 import { OrbitControls } from '@react-three/drei';
+
 import {
   useEffect,
   useRef,
   useImperativeHandle,
   forwardRef,
 } from 'react';
+
 import * as THREE from 'three';
+
 import { lonLatToVector } from './geo';
 
 export type GlobeControlsHandle = {
@@ -32,15 +34,23 @@ export const GlobeControls = forwardRef<
     const controls = ref.current;
     const camera = controls.object;
 
-    const direction = camera.position.clone().sub(controls.target);
+    const direction = camera.position
+      .clone()
+      .sub(controls.target);
+
     direction.multiplyScalar(factor);
 
     const distance = direction.length();
-    const clampedDistance = Math.max(3.1, Math.min(8, distance));
+
+    const clampedDistance = Math.max(
+      3.25,
+      Math.min(7.5, distance)
+    );
 
     direction.setLength(clampedDistance);
 
     camera.position.copy(controls.target).add(direction);
+
     controls.update();
   };
 
@@ -50,8 +60,13 @@ export const GlobeControls = forwardRef<
     const controls = ref.current;
 
     controls.reset();
-    controls.object.position.set(0, 0, 6);
+
     controls.target.set(0, 0, 0);
+
+    controls.object.position.set(0, 0, 6);
+
+    controls.object.up.set(0, 1, 0);
+
     controls.update();
   };
 
@@ -59,15 +74,26 @@ export const GlobeControls = forwardRef<
     if (!ref.current) return;
 
     const controls = ref.current;
+
     const distance = controls.object.position
       .clone()
       .sub(controls.target)
       .length();
-    const position = lonLatToVector(lon, lat, distance);
+
+    const position = lonLatToVector(
+      lon,
+      lat,
+      distance
+    );
 
     controls.target.set(0, 0, 0);
+
     controls.object.position.copy(position);
-    controls.object.up.copy(new THREE.Vector3(0, 1, 0));
+
+    controls.object.up.copy(
+      new THREE.Vector3(0, 1, 0)
+    );
+
     controls.update();
   };
 
@@ -86,11 +112,16 @@ export const GlobeControls = forwardRef<
     <OrbitControls
       ref={ref}
       enablePan={false}
+      enableRotate
+      enableZoom
       enableDamping
-      dampingFactor={0.08}
-      rotateSpeed={0.5}
-      minDistance={3.1}
-      maxDistance={8}
+      dampingFactor={0.06}
+      rotateSpeed={0.65}
+      zoomSpeed={0.8}
+      minDistance={3.25}
+      maxDistance={7.5}
+      minPolarAngle={0.08}
+      maxPolarAngle={Math.PI - 0.08}
       autoRotate={false}
     />
   );

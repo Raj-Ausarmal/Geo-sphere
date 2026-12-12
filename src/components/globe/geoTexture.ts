@@ -1,5 +1,9 @@
+import {
+  geoEquirectangular,
+  geoPath,
+  geoGraticule,
+} from 'd3-geo';
 
-import { geoEquirectangular, geoPath } from 'd3-geo';
 import * as THREE from 'three';
 import { features, type GeoFeature } from './geo';
 
@@ -26,16 +30,46 @@ function drawCountry(
   context.beginPath();
   path(country as any);
 
-  context.fillStyle = active ? '#f3c66a' : '#f1f5ed';
+  if (active) {
+    const gradient = context.createLinearGradient(0, 0, 0, height);
+
+    gradient.addColorStop(0, '#ffe7a3');
+    gradient.addColorStop(1, '#d99b36');
+
+    context.fillStyle = gradient;
+  } else {
+    context.fillStyle = '#dce9e5';
+  }
+
   context.fill();
 
-  context.strokeStyle = active ? '#fff6b0' : '#3c7188';
-  context.lineWidth = active ? 2.1 : 0.85;
+  context.strokeStyle = active
+    ? '#fff4c4'
+    : '#315f73';
+
+  context.lineWidth = active ? 2.5 : 1.15;
+  context.lineJoin = 'round';
   context.stroke();
+
+  if (active) {
+    context.save();
+
+    context.shadowColor = '#ffd66b';
+    context.shadowBlur = 12;
+    context.strokeStyle = '#fff3bd';
+    context.lineWidth = 1.2;
+
+    context.beginPath();
+    path(country as any);
+    context.stroke();
+
+    context.restore();
+  }
 }
 
 export function createGeoTexture(activeCountryId?: number) {
   const canvas = document.createElement('canvas');
+
   canvas.width = width;
   canvas.height = height;
 
@@ -45,12 +79,32 @@ export function createGeoTexture(activeCountryId?: number) {
     throw new Error('Unable to create globe texture canvas.');
   }
 
+  // Ocean background
   const ocean = context.createLinearGradient(0, 0, 0, height);
-  ocean.addColorStop(0, '#083b5e');
-  ocean.addColorStop(0.48, '#0873a2');
-  ocean.addColorStop(1, '#052945');
+
+  ocean.addColorStop(0, '#041b32');
+  ocean.addColorStop(0.25, '#075078');
+  ocean.addColorStop(0.5, '#087fa5');
+  ocean.addColorStop(0.75, '#075078');
+  ocean.addColorStop(1, '#041b32');
 
   context.fillStyle = ocean;
+  context.fillRect(0, 0, width, height);
+
+  // Subtle ocean lighting
+  const oceanGlow = context.createRadialGradient(
+    width * 0.5,
+    height * 0.45,
+    50,
+    width * 0.5,
+    height * 0.45,
+    width * 0.55
+  );
+
+  oceanGlow.addColorStop(0, 'rgba(44, 167, 201, 0.16)');
+  oceanGlow.addColorStop(1, 'rgba(0, 15, 35, 0)');
+
+  context.fillStyle = oceanGlow;
   context.fillRect(0, 0, width, height);
 
   const projection = geoEquirectangular()
@@ -60,6 +114,18 @@ export function createGeoTexture(activeCountryId?: number) {
 
   const path = geoPath(projection, context);
 
+  // Geographical grid
+  const graticule = geoGraticule()
+    .step([15, 15]);
+
+  context.beginPath();
+  path(graticule());
+
+  context.strokeStyle = 'rgba(160, 220, 235, 0.17)';
+  context.lineWidth = 1;
+  context.stroke();
+
+  // Countries
   for (const country of features) {
     drawCountry(
       context,
@@ -70,6 +136,7 @@ export function createGeoTexture(activeCountryId?: number) {
   }
 
   const texture = new THREE.CanvasTexture(canvas);
+
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   texture.needsUpdate = true;
@@ -87,6 +154,7 @@ export function updateGeoTexture(
   if (previousId === nextId) return;
 
   const data = textureData.get(texture);
+
   if (!data) return;
 
   const { context, path } = data;
