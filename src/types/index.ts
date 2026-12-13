@@ -1,10 +1,14 @@
-
 export type Mode =
   | 'locator'
   | 'capital'
   | 'flag'
   | 'continent'
-  | 'neighbour';
+  | 'neighbour'
+  | 'outline'
+  | 'speed'
+  | 'survival'
+  | 'memory'
+  | 'distance';
 
 export type Difficulty = 'Easy' | 'Medium' | 'Hard' | 'Expert';
 

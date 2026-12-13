@@ -1,6 +1,11 @@
-
 import { countries } from '../data/countries';
-import type { Country, Difficulty, Question, Region, Mode } from '../types';
+import type {
+  Country,
+  Difficulty,
+  Question,
+  Region,
+  Mode,
+} from '../types';
 
 export const shuffle = <T,>(a: T[]): T[] =>
   [...a].sort(() => Math.random() - 0.5);
@@ -17,7 +22,7 @@ const continents: Exclude<Region, 'All'>[] = [
 const neighbours: Record<number, number[]> = {
   4: [586, 364, 156],
   36: [],
-  32: [76, 152, 858],
+  32: [76, 858, 152],
   40: [276, 380, 756],
   50: [356],
   56: [250, 276, 528],
@@ -104,10 +109,9 @@ export function pool(
 
 export function question(
   country: Country,
-  kind: 'capital' | 'flag' | 'continent' | 'neighbour'
+  kind: 'capital' | 'flag' | 'continent' | 'neighbour' | 'outline'
 ): Question {
-
-  // CAPITAL AND FLAG CHALLENGE
+  // CAPITAL AND FLAG
   if (kind === 'capital' || kind === 'flag') {
     const answer =
       kind === 'capital' ? country.capital : country.code;
@@ -127,7 +131,7 @@ export function question(
     };
   }
 
-  // CONTINENT CHALLENGE
+  // CONTINENT
   if (kind === 'continent') {
     const answer = country.region;
 
@@ -142,33 +146,120 @@ export function question(
     };
   }
 
-  // NEIGHBOUR CHALLENGE
-  const validNeighbours = (neighbours[country.id] ?? [])
-    .map(id => countries.find(c => c.id === id))
-    .filter((c): c is Country => c !== undefined);
+  // NEIGHBOUR
+  if (kind === 'neighbour') {
+    const validNeighbours = (neighbours[country.id] ?? [])
+      .map(id => countries.find(c => c.id === id))
+      .filter((c): c is Country => c !== undefined);
 
-  if (validNeighbours.length === 0) {
-    throw new Error(
-      `No available neighbouring countries for ${country.name}`
-    );
+    if (validNeighbours.length === 0) {
+      throw new Error(
+        `No available neighbouring countries for ${country.name}`
+      );
+    }
+
+    const correctNeighbour = shuffle(validNeighbours)[0];
+
+    const wrongOptions = shuffle(
+      countries.filter(c =>
+        c.id !== country.id &&
+        !validNeighbours.some(n => n.id === c.id)
+      )
+    )
+      .slice(0, 3)
+      .map(c => c.name);
+
+    const answer = correctNeighbour.name;
+
+    return {
+      country,
+      choices: shuffle([answer, ...wrongOptions]),
+      answer,
+    };
   }
 
-  const correctNeighbour = shuffle(validNeighbours)[0];
+  // COUNTRY OUTLINE
+  const answer = country.name;
 
-  const wrongOptions = shuffle(
-    countries.filter(c =>
-      c.id !== country.id &&
-      !validNeighbours.some(n => n.id === c.id)
-    )
+  const options = shuffle(
+    countries.filter(c => c.id !== country.id)
   )
     .slice(0, 3)
     .map(c => c.name);
 
-  const answer = correctNeighbour.name;
-
   return {
     country,
-    choices: shuffle([answer, ...wrongOptions]),
+    choices: shuffle([answer, ...options]),
     answer,
   };
+}
+
+// MEMORY MATCH CARD
+export interface MemoryCard {
+  id: string;
+  countryId: number;
+  value: string;
+  type: 'name' | 'flag';
+  matched: boolean;
+}
+
+export function createMemoryCards(
+  region: Region,
+  difficulty: Difficulty
+): MemoryCard[] {
+  const available = pool(region, difficulty);
+
+  const pairCount = Math.min(available.length, 6);
+
+  const selected = shuffle(available).slice(0, pairCount);
+
+  const cards: MemoryCard[] = [];
+
+  selected.forEach(country => {
+    cards.push({
+      id: `${country.id}-name`,
+      countryId: country.id,
+      value: country.name,
+      type: 'name',
+      matched: false,
+    });
+
+    cards.push({
+      id: `${country.id}-flag`,
+      countryId: country.id,
+      value: country.code,
+      type: 'flag',
+      matched: false,
+    });
+  });
+
+  return shuffle(cards);
+}
+
+// DISTANCE CALCULATION
+export function calculateDistance(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number
+): number {
+  const earthRadius = 6371;
+
+  const toRadians = (degrees: number) =>
+    (degrees * Math.PI) / 180;
+
+  const dLat = toRadians(lat2 - lat1);
+  const dLon = toRadians(lon2 - lon1);
+
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRadians(lat1)) *
+      Math.cos(toRadians(lat2)) *
+      Math.sin(dLon / 2) ** 2;
+
+  return (
+    earthRadius *
+    2 *
+    Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  );
 }

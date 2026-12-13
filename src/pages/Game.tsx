@@ -1,5 +1,5 @@
-
 import { useEffect, useMemo, useRef, useState } from 'react';
+
 import {
   RotateCcw,
   ZoomIn,
@@ -18,6 +18,7 @@ import { AnswerOptions } from '../components/game/AnswerOptions';
 
 import { useGameStore } from '../store/gameStore';
 import { useProgressStore } from '../store/progressStore';
+
 import { pool, question } from '../utils/game';
 
 import {
@@ -26,6 +27,14 @@ import {
   playCorrectSound,
   playWrongSound,
 } from '../utils/sounds';
+
+const questionModes = [
+  'capital',
+  'flag',
+  'continent',
+  'neighbour',
+  'outline',
+] as const;
 
 export function Game({
   onFinish,
@@ -43,13 +52,18 @@ export function Game({
   );
 
   const globeRef = useRef<GlobeControlsHandle>(null);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
+
   const finishedRef = useRef(false);
 
   const [soundOn, setSoundOn] = useState(getSoundEnabled);
 
   const toggleSound = () => {
     const next = !soundOn;
+
     setSoundOn(next);
     setSoundEnabled(next);
   };
@@ -73,10 +87,21 @@ export function Game({
     ? ((idx + 1) / questions.length) * 100
     : 0;
 
+  // Generate questions only for supported question modes.
   const q = useMemo(() => {
-    if (!country || mode === 'locator') return undefined;
+    if (
+      !country ||
+      !questionModes.includes(
+        mode as (typeof questionModes)[number]
+      )
+    ) {
+      return undefined;
+    }
 
-    return question(country, mode);
+    return question(
+      country,
+      mode as (typeof questionModes)[number]
+    );
   }, [country, mode]);
 
   const answer = (ok: boolean) => {
@@ -92,6 +117,7 @@ export function Game({
 
     if (ok) {
       playCorrectSound();
+
       discoverCountry(country.id);
 
       setCorrect(c => c + 1);
@@ -99,6 +125,7 @@ export function Game({
       setStreak(s => s + 1);
     } else {
       playWrongSound();
+
       setStreak(0);
     }
 
@@ -139,7 +166,11 @@ export function Game({
   }, [feedback, idx]);
 
   useEffect(() => {
-    if (seconds === 0 && !feedback && !finishedRef.current) {
+    if (
+      seconds === 0 &&
+      !feedback &&
+      !finishedRef.current
+    ) {
       answer(false);
     }
   }, [seconds, feedback]);
@@ -154,31 +185,38 @@ export function Game({
         total: questions.length,
       });
     }
-  }, [country, score, correct, questions.length, onFinish]);
+  }, [
+    country,
+    score,
+    correct,
+    questions.length,
+    onFinish,
+  ]);
 
   const selected = (id: number) => {
     answer(id === country?.id);
   };
 
   const pick = (value: string) => {
-    if (!country) return;
+    if (!country || !q) return;
 
-    answer(
-      value === (
-        mode === 'capital'
-          ? country.capital
-          : mode === 'flag'
-            ? country.code
-            : mode === 'continent'
-              ? country.region
-              : q?.answer
-      )
-    );
+    const correctAnswer =
+      mode === 'capital'
+        ? country.capital
+        : mode === 'flag'
+          ? country.code
+          : mode === 'continent'
+            ? country.region
+            : q.answer;
+
+    answer(value === correctAnswer);
   };
 
   if (!country) return null;
 
-  const showOptions = mode === 'capital' || mode === 'flag';
+  const showOptions = questionModes.includes(
+    mode as (typeof questionModes)[number]
+  );
 
   return (
     <main className="game">
@@ -221,7 +259,11 @@ export function Game({
                 ? country.id
                 : undefined
             }
-            onCountry={mode === 'locator' ? selected : undefined}
+            onCountry={
+              mode === 'locator'
+                ? selected
+                : undefined
+            }
             reset={0}
           />
 
@@ -251,8 +293,12 @@ export function Game({
             </button>
 
             <button
-              aria-label={soundOn ? 'Mute sounds' : 'Enable sounds'}
-              title={soundOn ? 'Mute sounds' : 'Enable sounds'}
+              aria-label={
+                soundOn ? 'Mute sounds' : 'Enable sounds'
+              }
+              title={
+                soundOn ? 'Mute sounds' : 'Enable sounds'
+              }
               onClick={toggleSound}
             >
               {soundOn ? <Volume2 /> : <VolumeX />}
@@ -294,9 +340,11 @@ export function Game({
               fontSize: feedback?.startsWith('Correct')
                 ? '32px'
                 : '16px',
+
               fontWeight: feedback?.startsWith('Correct')
                 ? 700
                 : 400,
+
               lineHeight: 1.3,
             }}
           >

@@ -1,1 +1,48 @@
-export function AnswerOptions({options,mode,onPick,answer,disabled}:{options:string[];mode:'capital'|'flag';onPick:(value:string)=>void;answer?:string;disabled:boolean}) {return <div className={mode==='flag'?'answers flags':'answers'}>{options.map(o=><button key={o} disabled={disabled} onClick={()=>onPick(o)} className={answer?(o===answer?'right':'wrong'):''}>{mode==='flag'?<><img src={`https://flagcdn.com/w160/${o}.png`} alt="National flag"/><small>{o.toUpperCase()}</small></>:o}</button>)}</div>}
+import type { Mode } from '../../types';
+
+export function AnswerOptions({
+  options,
+  mode,
+  onPick,
+  answer,
+  disabled,
+}: {
+  options: string[];
+  mode: Mode;
+  onPick: (value: string) => void;
+  answer?: string;
+  disabled: boolean;
+}) {
+  const isFlagMode = mode === 'flag';
+
+  return (
+    <div className={isFlagMode ? 'answers flags' : 'answers'}>
+      {options.map(option => (
+        <button
+          key={option}
+          disabled={disabled}
+          onClick={() => onPick(option)}
+          className={
+            answer
+              ? option === answer
+                ? 'right'
+                : 'wrong'
+              : ''
+          }
+        >
+          {isFlagMode ? (
+            <>
+              <img
+                src={`https://flagcdn.com/w160/${option}.png`}
+                alt={`${option.toUpperCase()} national flag`}
+              />
+              <small>{option.toUpperCase()}</small>
+            </>
+          ) : (
+            option
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
