@@ -1,15 +1,11 @@
-
 import * as THREE from 'three';
-
 import {
   geoBounds,
   geoCentroid,
   geoContains,
 } from 'd3-geo';
-
 import { feature } from 'topojson-client';
-
-import world from 'world-atlas/countries-110m.json';
+import world from 'world-atlas/countries-50m.json';
 
 type Geo = {
   type: string;
@@ -33,40 +29,69 @@ export const features = (
   }
 ).features;
 
-const countryBounds = features.map(country => {
+const GRID_SIZE = 10;
+const LON_CELLS = 36;
+const LAT_CELLS = 18;
+
+type CountryBounds = {
+  country: GeoFeature;
+  west: number;
+  east: number;
+  south: number;
+  north: number;
+};
+
+const spatialGrid = new Map<number, GeoFeature[]>();
+
+const gridKey = (lon: number, lat: number) =>
+  lat * LON_CELLS + lon;
+
+const countryBounds: CountryBounds[] = features.map(country => {
   const [[west, south], [east, north]] =
     geoBounds(country as any);
 
-  return {
-    country,
-    west,
-    south,
-    east,
-    north,
-  };
+  return { country, west, east, south, north };
 });
+
+for (const bounds of countryBounds) {
+  const minLat = Math.max(
+    0,
+    Math.floor((bounds.south + 90) / GRID_SIZE)
+  );
+
+  const maxLat = Math.min(
+    LAT_CELLS - 1,
+    Math.floor((bounds.north + 90) / GRID_SIZE)
+  );
+
+  for (let lonIndex = 0; lonIndex < LON_CELLS; lonIndex++) {
+    const west = -180 + lonIndex * GRID_SIZE;
+    const east = west + GRID_SIZE;
+
+    const intersects =
+      bounds.west <= bounds.east
+        ? east >= bounds.west && west <= bounds.east
+        : east >= bounds.west || west <= bounds.east;
+
+    if (!intersects) continue;
+
+    for (let latIndex = minLat; latIndex <= maxLat; latIndex++) {
+      const key = gridKey(lonIndex, latIndex);
+      const existing = spatialGrid.get(key);
+
+      if (existing) {
+        existing.push(bounds.country);
+      } else {
+        spatialGrid.set(key, [bounds.country]);
+      }
+    }
+  }
+}
 
 let lastCountry: GeoFeature | undefined;
 
 const normalizeLongitude = (lon: number) =>
   ((lon + 180) % 360 + 360) % 360 - 180;
-
-const isInsideBounds = (
-  lon: number,
-  lat: number,
-  bounds: (typeof countryBounds)[number]
-) => {
-  const longitudeInside =
-    bounds.west <= bounds.east
-      ? lon >= bounds.west && lon <= bounds.east
-      : lon >= bounds.west || lon <= bounds.east;
-
-  return (
-    longitudeInside &&
-    lat >= bounds.south &&
-    lat <= bounds.north
-  );
-};
 
 export const lonLatToVector = (
   lon: number,
@@ -83,45 +108,42 @@ export const lonLatToVector = (
   );
 };
 
-export function featureAt(
-  lon: number,
-  lat: number
-) {
+export function featureAt(lon: number, lat: number) {
+  if (lat < -90 || lat > 90) return undefined;
+
   const normalizedLon = normalizeLongitude(lon);
 
   if (
     lastCountry &&
-    geoContains(lastCountry as any, [
-      normalizedLon,
-      lat,
-    ])
+    geoContains(lastCountry as any, [normalizedLon, lat])
   ) {
     return lastCountry;
   }
 
-  const candidates = countryBounds.filter(bounds =>
-    isInsideBounds(normalizedLon, lat, bounds)
+  const lonIndex = Math.min(
+    LON_CELLS - 1,
+    Math.floor((normalizedLon + 180) / GRID_SIZE)
   );
 
-  const found = candidates.find(({ country }) =>
-    geoContains(country as any, [
-      normalizedLon,
-      lat,
-    ])
-  )?.country;
+  const latIndex = Math.min(
+    LAT_CELLS - 1,
+    Math.floor((lat + 90) / GRID_SIZE)
+  );
+
+  const candidates =
+    spatialGrid.get(gridKey(lonIndex, latIndex)) ?? [];
+
+  const found = candidates.find(country =>
+    geoContains(country as any, [normalizedLon, lat])
+  );
 
   lastCountry = found;
 
   return found;
 }
 
-export function countryName(
-  country: GeoFeature
-): string {
-  return (
-    country.properties?.name ??
-    `Country ${country.id}`
-  );
+export function countryName(country: GeoFeature): string {
+  return country.properties?.name ?? `Country ${country.id}`;
 }
 
 export function featureCenter(
@@ -136,9 +158,7 @@ export function featureCenter(
     : undefined;
 }
 
-export function linesFor(
-  feature: GeoFeature
-): number[][][] {
+export function linesFor(feature: GeoFeature): number[][][] {
   const geometry = feature.geometry;
 
   const polygons: number[][][][] =
@@ -151,9 +171,7 @@ export function linesFor(
   return polygons.flatMap(polygon => polygon);
 }
 
-export function polygonsFor(
-  feature: GeoFeature
-): number[][][][] {
+export function polygonsFor(feature: GeoFeature): number[][][][] {
   const geometry = feature.geometry;
 
   return geometry.type === 'Polygon'
