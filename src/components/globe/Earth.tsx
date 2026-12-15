@@ -119,6 +119,11 @@ function GlobeScene({
     return () => texture.dispose();
   }, [texture]);
 
+  const previousActive = useMemo(
+    () => ({ current: activeCountry }),
+    []
+  );
+
   useEffect(() => {
     updateGeoTexture(
       texture,
@@ -128,11 +133,6 @@ function GlobeScene({
 
     previousActive.current = activeCountry;
   }, [activeCountry, texture]);
-
-  const previousActive = useMemo(
-    () => ({ current: activeCountry }),
-    []
-  );
 
   const getCountry = (
     e: ThreeEvent<MouseEvent | PointerEvent>
@@ -156,6 +156,11 @@ function GlobeScene({
 
   const click = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
+
+    // Ignore mouse movements that were actually drags.
+    if (e.delta > 5) {
+      return;
+    }
 
     const country = getCountry(e);
 
