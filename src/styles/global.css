@@ -993,3 +993,135 @@ aside {
     left: 20px;
   }
 }
+/* Country Encyclopedia */
+
+.country-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 24px 0 12px;
+  color: #e7bd5a;
+  font: 500 10px 'DM Mono', monospace;
+  letter-spacing: 1.2px;
+}
+
+.country-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.country-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid #294440;
+  border-radius: 4px;
+  background: #102125;
+}
+
+.country-stat svg {
+  color: #e7bd5a;
+}
+
+.country-stat span,
+.country-info-row span {
+  color: #8da59e;
+  font: 10px 'DM Mono', monospace;
+  text-transform: uppercase;
+  letter-spacing: .7px;
+}
+
+.country-stat strong {
+  color: #e9f0e9;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.country-information {
+  margin-top: 18px;
+  border-top: 1px solid #294440;
+}
+
+.country-info-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 2px;
+  border-bottom: 1px solid #294440;
+}
+
+.country-info-row > svg {
+  flex-shrink: 0;
+  color: #e7bd5a;
+}
+
+.country-info-row div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.country-info-row strong {
+  color: #e2ece5;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.encyclopedia-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 150px;
+  color: #b5c8bf;
+  font-size: 12px;
+}
+
+.loading-icon {
+  color: #e7bd5a;
+  animation: encyclopedia-spin 1s linear infinite;
+}
+
+@keyframes encyclopedia-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.encyclopedia-error {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 15px;
+  border: 1px solid #8a5147;
+  background: #291b1b;
+  color: #f0a28f;
+}
+
+.encyclopedia-error p {
+  color: #d2b4ac;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.encyclopedia-error button {
+  padding: 8px 13px;
+  border: 1px solid #a96b57;
+  background: transparent;
+  color: #f0c19d;
+  border-radius: 3px;
+}
+
+.country-data-source {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 20px;
+  color: #718a82;
+  font: 9px 'DM Mono', monospace;
+  letter-spacing: .8px;
+}

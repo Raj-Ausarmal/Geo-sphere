@@ -1,5 +1,4 @@
-
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   ArrowLeft,
@@ -9,6 +8,16 @@ import {
   ZoomIn,
   ZoomOut,
   X,
+  Users,
+  Ruler,
+  Coins,
+  Languages,
+  Clock3,
+  MapPin,
+  Globe2,
+  LoaderCircle,
+  AlertCircle,
+  Map,
 } from 'lucide-react';
 
 import { Earth } from '../components/globe/Earth';
@@ -25,6 +34,11 @@ import {
   type GeoFeature,
 } from '../components/globe/geo';
 
+import {
+  getCountryDetails,
+  type CountryEncyclopedia,
+} from '../data/countryDetails';
+
 export function Explore({
   onHome,
 }: {
@@ -37,6 +51,14 @@ export function Explore({
 
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+
+  const [details, setDetails] =
+    useState<CountryEncyclopedia | null>(null);
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const requestId = useRef(0);
 
   const selectedFeature = useMemo(
     () =>
@@ -53,6 +75,44 @@ export function Explore({
   const selectedDetails = countries.find(
     item => item.id === selectedId
   );
+
+  useEffect(() => {
+    if (selectedId === undefined) {
+      setDetails(null);
+      setError('');
+      setLoading(false);
+      return;
+    }
+
+    const currentRequest = ++requestId.current;
+
+    setDetails(null);
+    setError('');
+    setLoading(true);
+
+    getCountryDetails(selectedId)
+      .then(data => {
+        if (requestId.current === currentRequest) {
+          setDetails(data);
+        }
+      })
+      .catch(() => {
+        if (requestId.current === currentRequest) {
+          setError(
+            'Unable to load country information. Please check your internet connection and try again.'
+          );
+        }
+      })
+      .finally(() => {
+        if (requestId.current === currentRequest) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      requestId.current++;
+    };
+  }, [selectedId]);
 
   const results = useMemo(() => {
     const value = query.trim().toLowerCase();
@@ -82,6 +142,12 @@ export function Explore({
     setQuery('');
     setSearchOpen(false);
   };
+
+  const formatNumber = (value: number) =>
+    new Intl.NumberFormat('en-US').format(value);
+
+  const formatArea = (value: number) =>
+    `${formatNumber(Math.round(value))} km²`;
 
   return (
     <main className="explore-page">
@@ -169,7 +235,7 @@ export function Explore({
                 DISCOVER THE PLANET
               </span>
 
-              <h1>World explorer</h1>
+              <h1>Country encyclopedia</h1>
             </div>
 
             {selectedId !== undefined && (
@@ -259,10 +325,11 @@ export function Explore({
 
           {selectedFeature && selectedName ? (
             <div className="country-detail">
+
               <div className="country-identity">
-                {selectedDetails?.code ? (
+                {details?.flag ? (
                   <img
-                    src={`https://flagcdn.com/w160/${selectedDetails.code}.png`}
+                    src={details.flag}
                     alt={`${selectedName} flag`}
                   />
                 ) : (
@@ -273,7 +340,7 @@ export function Explore({
 
                 <div>
                   <span className="explore-kicker">
-                    COUNTRY SELECTED
+                    COUNTRY PROFILE
                   </span>
 
                   <h2>{selectedName}</h2>
@@ -285,35 +352,144 @@ export function Explore({
                 </div>
               </div>
 
-              <div className="country-facts">
-                <div className="country-fact">
-                  <span>Capital</span>
-                  <strong>
-                    {selectedDetails?.capital ??
-                      'Not available yet'}
-                  </strong>
+              {loading && (
+                <div className="encyclopedia-loading">
+                  <LoaderCircle size={22} className="loading-icon" />
+                  <span>Loading country information...</span>
                 </div>
+              )}
 
-                <div className="country-fact">
-                  <span>Region</span>
-                  <strong>
-                    {selectedDetails?.region ??
-                      'Not available yet'}
-                  </strong>
+              {error && (
+                <div className="encyclopedia-error">
+                  <AlertCircle size={20} />
+
+                  <div>
+                    <strong>Information unavailable</strong>
+                    <p>{error}</p>
+
+                    <button
+                      onClick={() =>
+                        setSelectedId(id => id)
+                      }
+                    >
+                      Retry
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
-              <div className="data-note">
-                <strong>More country facts coming soon</strong>
+              {details && !loading && (
+                <>
+                  <div className="country-section-heading">
+                    <Globe2 size={15} />
+                    COUNTRY OVERVIEW
+                  </div>
 
-                <p>
-                  Population, area, currency, languages
-                  and neighbouring countries are not
-                  included in the current project data yet.
-                  They will be added from a verified
-                  country dataset in a later update.
-                </p>
-              </div>
+                  <div className="country-facts">
+                    <div className="country-fact">
+                      <span>Capital</span>
+                      <strong>{details.capital}</strong>
+                    </div>
+
+                    <div className="country-fact">
+                      <span>Region</span>
+                      <strong>{details.region}</strong>
+                    </div>
+
+                    <div className="country-fact">
+                      <span>Subregion</span>
+                      <strong>{details.subregion}</strong>
+                    </div>
+
+                    <div className="country-fact">
+                      <span>Official name</span>
+                      <strong>{details.officialName}</strong>
+                    </div>
+                  </div>
+
+                  <div className="country-section-heading">
+                    COUNTRY STATISTICS
+                  </div>
+
+                  <div className="country-stat-grid">
+                    <div className="country-stat">
+                      <Users size={18} />
+                      <span>Population</span>
+                      <strong>
+                        {formatNumber(details.population)}
+                      </strong>
+                    </div>
+
+                    <div className="country-stat">
+                      <Ruler size={18} />
+                      <span>Total area</span>
+                      <strong>
+                        {formatArea(details.area)}
+                      </strong>
+                    </div>
+                  </div>
+
+                  <div className="country-information">
+                    <div className="country-info-row">
+                      <Coins size={17} />
+
+                      <div>
+                        <span>Currency</span>
+                        <strong>
+                          {details.currency}
+                          {details.currencyCode
+                            ? ` (${details.currencyCode})`
+                            : ''}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="country-info-row">
+                      <Languages size={17} />
+
+                      <div>
+                        <span>Languages</span>
+                        <strong>
+                          {details.languages.length
+                            ? details.languages.join(', ')
+                            : 'Not available'}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="country-info-row">
+                      <Clock3 size={17} />
+
+                      <div>
+                        <span>Time zones</span>
+                        <strong>
+                          {details.timezones.join(', ') ||
+                            'Not available'}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="country-info-row">
+                      <MapPin size={17} />
+
+                      <div>
+                        <span>Neighbouring countries</span>
+
+                        <strong>
+                          {details.borders.length
+                            ? details.borders.join(', ')
+                            : 'No land borders'}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="country-data-source">
+                    <Map size={14} />
+                    DATA SOURCE · REST COUNTRIES API
+                  </div>
+                </>
+              )}
             </div>
           ) : (
             <div className="explore-empty">
@@ -325,7 +501,8 @@ export function Explore({
 
               <p>
                 Click any country on the globe or search
-                by name to see its details here.
+                by name to explore its geography,
+                population, economy and more.
               </p>
 
               <div className="explore-tip">
@@ -340,13 +517,13 @@ export function Explore({
 
               <div className="explore-tip">
                 <span>03</span>
-                Use search to jump to a country
+                Discover population, currency and borders
               </div>
             </div>
           )}
 
           <div className="explore-panel-footer">
-            <span>GEOSPHERE · LEARN MODE</span>
+            <span>GEOSPHERE · COUNTRY ENCYCLOPEDIA</span>
             <span>{features.length} COUNTRIES ON GLOBE</span>
           </div>
         </aside>
