@@ -2,7 +2,7 @@
 import { useState } from 'react';
 
 import { Home } from './pages/Home';
-import { Game } from './pages/Game';
+import { Game, type GameResult } from './pages/Game';
 import { Explore } from './pages/Explore';
 
 import { ResultsScreen } from './components/game/ResultsScreen';
@@ -15,7 +15,7 @@ type Screen = 'home' | 'explore' | 'game' | 'results';
 export default function App() {
   const [screen, setScreen] = useState<Screen>('home');
 
-  const [result, setResult] = useState({
+  const [result, setResult] = useState<GameResult>({
     score: 0,
     correct: 0,
     total: 10,
@@ -48,7 +48,7 @@ export default function App() {
   }
 
   return (
-    <Game
+    <Game onHome={() => setScreen('home')}
       onFinish={nextResult => {
         setResult(nextResult);
 

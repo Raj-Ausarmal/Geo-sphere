@@ -47,13 +47,19 @@ type RestCountryName = {
   };
 };
 
+async function request(url:string) {
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(),4500);
+  try { return await fetch(url,{signal:controller.signal}); }
+  finally { clearTimeout(timer); }
+}
 const API = 'https://restcountries.com/v3.1';
 
 let borderNamesPromise: Promise<Map<string, string>> | null = null;
 
 async function getBorderNames(): Promise<Map<string, string>> {
   if (!borderNamesPromise) {
-    borderNamesPromise = fetch(
+    borderNamesPromise = request(
       `${API}/all?fields=cca3,name`
     )
       .then(async response => {
@@ -87,8 +93,8 @@ async function getBorderNames(): Promise<Map<string, string>> {
 export async function getCountryDetails(
   numericCode: number
 ): Promise<CountryEncyclopedia> {
-  const response = await fetch(
-    `${API}/alpha/${numericCode}?fields=name,capital,region,subregion,population,area,flags,currencies,languages,timezones,borders`
+  const response = await request(
+    `${API}/alpha/${String(numericCode).padStart(3,'0')}?fields=name,capital,region,subregion,population,area,flags,currencies,languages,timezones,borders`
   );
 
   if (!response.ok) {
@@ -111,7 +117,7 @@ export async function getCountryDetails(
 
   const currency = currencies[0];
 
-  const borderMap = await getBorderNames();
+  const borderMap = await getBorderNames().catch(() => new Map<string,string>());
 
   const borders = (country.borders ?? []).map(
     code => borderMap.get(code) ?? code

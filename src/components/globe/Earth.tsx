@@ -1,9 +1,9 @@
-import { Canvas, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
 import {
   forwardRef,
-  useEffect,
+  useLayoutEffect, useRef,
   useMemo,
-  useState,
+
 } from 'react';
 import * as THREE from 'three';
 
@@ -15,7 +15,7 @@ import {
 
 import {
   createGeoTexture,
-  updateGeoTexture,
+  vertexShader, fragmentShader,
 } from './geoTexture';
 
 import {
@@ -26,13 +26,15 @@ import {
 import { playCountryClick } from '../../utils/sounds';
 
 type EarthProps = {
+  missed?: number;
   highlight?: number;
   onCountry?: (id: number) => void;
   reset: number;
 };
 
+let borders: THREE.BufferGeometry | undefined;
 function CountryBorders() {
-  const geometry = useMemo(() => {
+  if (!borders) {
     const positions: number[] = [];
 
     for (const country of features) {
@@ -51,13 +53,13 @@ function CountryBorders() {
             const start = lonLatToVector(
               ring[i][0],
               ring[i][1],
-              2.006
+              2.0008
             );
 
             const end = lonLatToVector(
               ring[i + 1][0],
               ring[i + 1][1],
-              2.006
+              2.0008
             );
 
             positions.push(
@@ -76,17 +78,12 @@ function CountryBorders() {
       new THREE.Float32BufferAttribute(positions, 3)
     );
 
-    return result;
-  }, []);
-
-  useEffect(() => {
-    return () => geometry.dispose();
-  }, [geometry]);
-
+    borders = result;
+  }
   return (
-    <lineSegments geometry={geometry} renderOrder={2}>
+    <lineSegments geometry={borders} dispose={null} renderOrder={2}>
       <lineBasicMaterial
-        color="#315b70"
+        color="#315b4e"
         transparent
         opacity={0.85}
         depthWrite={false}
@@ -95,44 +92,28 @@ function CountryBorders() {
   );
 }
 
-function GlobeScene({
-  highlight,
-  hovered,
-  onCountry,
-  reset,
-  controlsRef,
-}: {
-  highlight?: number;
-  hovered?: number;
-  onCountry?: (id: number) => void;
-  reset: number;
+const sphere = new THREE.Sphere(new THREE.Vector3(),2);
+const pickSphere: THREE.Mesh['raycast'] = function(this: THREE.Mesh,raycaster,hits) {
+  const point = raycaster.ray.intersectSphere(sphere,new THREE.Vector3());
+  if (point) hits.push({point,distance:point.distanceTo(raycaster.ray.origin),object:this});
+};
+
+function GlobeScene({highlight, missed, onCountry, reset, controlsRef}: EarthProps & {
   controlsRef: React.Ref<GlobeControlsHandle>;
 }) {
-  const activeCountry = hovered ?? highlight;
-
-  const texture = useMemo(
-    () => createGeoTexture(activeCountry),
-    []
-  );
-
-  useEffect(() => {
-    return () => texture.dispose();
-  }, [texture]);
-
-  const previousActive = useMemo(
-    () => ({ current: activeCountry }),
-    []
-  );
-
-  useEffect(() => {
-    updateGeoTexture(
-      texture,
-      previousActive.current,
-      activeCountry
-    );
-
-    previousActive.current = activeCountry;
-  }, [activeCountry, texture]);
+  const maxSize = useThree(state => state.gl.capabilities.maxTextureSize);
+  const invalidate = useThree(state => state.invalidate);
+  const uniforms = useMemo(()=>({
+    atlas: {value:createGeoTexture(Math.min(maxSize,window.matchMedia('(max-width: 700px)').matches?4096:8192))},
+    selected: {value:-1}, missed: {value:-1}
+  }),[maxSize]);
+  const material = useRef<THREE.ShaderMaterial>(null);
+  useLayoutEffect(()=>{
+    if (!material.current) return;
+    material.current.uniforms.selected.value = highlight ?? -1;
+    material.current.uniforms.missed.value = missed ?? -1;
+    invalidate();
+  },[highlight,missed,uniforms,invalidate]);
 
   const getCountry = (
     e: ThreeEvent<MouseEvent | PointerEvent>
@@ -158,13 +139,13 @@ function GlobeScene({
     e.stopPropagation();
 
     // Ignore mouse movements that were actually drags.
-    if (e.delta > 5) {
+    if (!onCountry || e.delta > 5) {
       return;
     }
 
     const country = getCountry(e);
 
-    if (country) {
+    if (country && Number.isFinite(Number(country.id))) {
       playCountryClick();
       onCountry?.(Number(country.id));
     }
@@ -172,66 +153,13 @@ function GlobeScene({
 
   return (
     <>
-      <color attach="background" args={['#020b18']} />
+      <color attach="background" args={['#183b55']} />
 
-      <ambientLight intensity={0.85} />
-
-      <directionalLight
-        position={[-4, 3, 5]}
-        intensity={2.4}
-        color="#eaf6ff"
-      />
-
-      <pointLight
-        position={[3, 1, -4]}
-        intensity={1.5}
-        color="#168bff"
-      />
-
-      <pointLight
-        position={[-4, -2, 3]}
-        intensity={0.45}
-        color="#38bdf8"
-      />
-
-      <mesh onClick={click}>
-        <sphereGeometry args={[2, 256, 256]} />
-
-        <meshStandardMaterial
-          map={texture}
-          roughness={0.82}
-          metalness={0.02}
-        />
+      <mesh onClick={click} raycast={pickSphere}>
+        <sphereGeometry args={[2, 256, 160]} />
+        <shaderMaterial ref={material} uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader} />
       </mesh>
-
       <CountryBorders />
-
-      <mesh>
-        <sphereGeometry args={[2.055, 128, 128]} />
-
-        <meshBasicMaterial
-          color="#38bdf8"
-          transparent
-          opacity={0.12}
-          side={THREE.BackSide}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-        />
-      </mesh>
-
-      <mesh>
-        <sphereGeometry args={[2.13, 128, 128]} />
-
-        <meshBasicMaterial
-          color="#087dff"
-          transparent
-          opacity={0.08}
-          side={THREE.BackSide}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-        />
-      </mesh>
-
       <GlobeControls
         ref={controlsRef}
         reset={reset}
@@ -241,53 +169,16 @@ function GlobeScene({
 }
 
 export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
-  function Earth({ highlight, onCountry, reset }, ref) {
-    const [hovered, setHovered] = useState<number | undefined>();
-
-    const move = (e: ThreeEvent<PointerEvent>) => {
-      const p = e.point.clone().normalize();
-
-      const lat = THREE.MathUtils.radToDeg(
-        Math.asin(p.y)
-      );
-
-      const lon =
-        THREE.MathUtils.radToDeg(
-          Math.atan2(p.z, -p.x)
-        ) - 180;
-
-      const country = featureAt(
-        ((lon + 540) % 360) - 180,
-        lat
-      );
-
-      const countryId = country
-        ? Number(country.id)
-        : undefined;
-
-      setHovered(previous =>
-        previous === countryId ? previous : countryId
-      );
-
-      document.body.style.cursor = country
-        ? 'pointer'
-        : 'default';
-    };
-
-    const leave = () => {
-      setHovered(undefined);
-      document.body.style.cursor = 'default';
-    };
-
+  function Earth({ missed, highlight, onCountry, reset }, ref) {
     return (
       <Canvas
         camera={{
           position: [0, 0, 6],
           fov: 42,
-          near: 0.1,
+          near: 0.006,
           far: 100,
         }}
-        dpr={[1, 2]}
+        frameloop="demand" dpr={[1, 2]}
         gl={{
           antialias: true,
           alpha: false,
@@ -295,21 +186,11 @@ export const Earth = forwardRef<GlobeControlsHandle, EarthProps>(
         }}
       >
         <GlobeScene
-          highlight={highlight}
-          hovered={hovered}
+          missed={missed} highlight={highlight}
           onCountry={onCountry}
           reset={reset}
           controlsRef={ref}
         />
-
-        <mesh
-          visible={false}
-          onPointerMove={move}
-          onPointerOut={leave}
-        >
-          <sphereGeometry args={[2.01, 128, 128]} />
-          <meshBasicMaterial />
-        </mesh>
       </Canvas>
     );
   }

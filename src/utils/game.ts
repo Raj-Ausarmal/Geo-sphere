@@ -1,265 +1,74 @@
 import { countries } from '../data/countries';
-import type {
-  Country,
-  Difficulty,
-  Question,
-  Region,
-  Mode,
-} from '../types';
+import { featureCenter, features, adjacentCountryIds } from '../components/globe/geo';
+import type { Country, Difficulty, Question, Region, Mode } from '../types';
 
-export const shuffle = <T,>(a: T[]): T[] =>
-  [...a].sort(() => Math.random() - 0.5);
-
-const continents: Exclude<Region, 'All'>[] = [
-  'Asia',
-  'Europe',
-  'Africa',
-  'North America',
-  'South America',
-  'Oceania',
-];
-
-const neighbours: Record<number, number[]> = {
-  4: [586, 364, 156],
-  36: [],
-  32: [76, 858, 152],
-  40: [276, 380, 756],
-  50: [356],
-  56: [250, 276, 528],
-  76: [32, 858, 170, 862, 604],
-  124: [840],
-  152: [32, 604],
-  156: [4, 356, 586, 643, 704],
-  170: [76, 218, 604, 862],
-  180: [],
-  208: [276],
-  218: [170, 604],
-  818: [376],
-  246: [578, 752, 643],
-  250: [276, 380, 724, 756, 56],
-  276: [40, 56, 208, 250, 528, 616, 756],
-  288: [],
-  300: [792],
-  356: [50, 156, 586],
-  360: [],
-  364: [4, 368, 792, 586],
-  368: [364, 792, 682],
-  372: [826],
-  376: [818],
-  380: [40, 250, 756],
-  392: [],
-  404: [],
-  410: [],
-  484: [840],
-  504: [724],
-  528: [56, 276],
-  554: [],
-  566: [],
-  578: [246, 752, 643],
-  586: [4, 156, 356, 364],
-  604: [152, 170, 218, 76],
-  608: [],
-  616: [276, 643, 804],
-  620: [724],
-  642: [804],
-  643: [156, 246, 578, 616, 804],
-  682: [368, 784],
-  710: [],
-  724: [250, 504, 620],
-  752: [246, 578],
-  756: [40, 250, 276, 380],
-  764: [],
-  784: [682],
-  792: [364, 368, 300],
-  804: [616, 642, 643],
-  826: [372],
-  840: [124, 484],
-  858: [32, 76],
-  862: [170, 76],
-  704: [156],
+export type QuizMode = 'locator' | 'capital' | 'flag' | 'continent' | 'neighbour' | 'outline' | 'distance';
+export const shuffle = <T,>(items: T[]): T[] => {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 };
-
-export function pool(
-  region: Region,
-  difficulty: Difficulty,
-  mode?: Mode
-): Country[] {
-  let base =
-    region === 'All'
-      ? countries
-      : countries.filter(c => c.region === region);
-
-  if (mode === 'neighbour') {
-    base = base.filter(c =>
-      (neighbours[c.id] ?? []).some(id =>
-        countries.some(country => country.id === id)
-      )
-    );
-  }
-
-  const count = {
-    Easy: 20,
-    Medium: 35,
-    Hard: 48,
-    Expert: base.length,
-  }[difficulty];
-
-  return shuffle(base).slice(0, count);
+const continents = ['Asia', 'Europe', 'Africa', 'North America', 'South America', 'Oceania'];
+const common = new Set([36,32,76,124,156,818,250,276,356,380,392,484,554,643,724,826,840,710,764,792,410,360,682,608]);
+const available = new Set(features.map(f => Number(f.id)));
+export const timeLimit = {Easy: 60, Medium: 45, Hard: 30, Expert: 20};
+const hasNeighbour = (c: Country) => adjacentCountryIds(c.id).some(id=>countries.some(x=>x.id===id));
+export function pool(region: Region, difficulty: Difficulty, mode?: Mode): Country[] {
+  let base = countries.filter(c => (region === 'All' || c.region === region) && available.has(c.id));
+  if (mode === 'neighbour') base = base.filter(hasNeighbour);
+  if (mode === 'distance') base = base.filter(c => !!featureCenter(c.id));
+  const preferred = difficulty === 'Easy' ? base.filter(c => common.has(c.id)) : difficulty === 'Expert' ? base.filter(c => !common.has(c.id)) : base;
+  return shuffle(preferred.length >= Math.min(6, base.length) ? preferred : base);
 }
-
-export function question(
-  country: Country,
-  kind: 'capital' | 'flag' | 'continent' | 'neighbour' | 'outline'
-): Question {
-  // CAPITAL AND FLAG
-  if (kind === 'capital' || kind === 'flag') {
-    const answer =
-      kind === 'capital' ? country.capital : country.code;
-
-    const options = shuffle(
-      countries.filter(c => c.id !== country.id)
-    )
-      .slice(0, 3)
-      .map(c =>
-        kind === 'capital' ? c.capital : c.code
-      );
-
-    return {
-      country,
-      choices: shuffle([answer, ...options]),
-      answer,
-    };
-  }
-
-  // CONTINENT
-  if (kind === 'continent') {
-    const answer = country.region;
-
-    const options = shuffle(
-      continents.filter(c => c !== answer)
-    ).slice(0, 3);
-
-    return {
-      country,
-      choices: shuffle([answer, ...options]),
-      answer,
-    };
-  }
-
-  // NEIGHBOUR
-  if (kind === 'neighbour') {
-    const validNeighbours = (neighbours[country.id] ?? [])
-      .map(id => countries.find(c => c.id === id))
-      .filter((c): c is Country => c !== undefined);
-
-    if (validNeighbours.length === 0) {
-      throw new Error(
-        `No available neighbouring countries for ${country.name}`
-      );
-    }
-
-    const correctNeighbour = shuffle(validNeighbours)[0];
-
-    const wrongOptions = shuffle(
-      countries.filter(c =>
-        c.id !== country.id &&
-        !validNeighbours.some(n => n.id === c.id)
-      )
-    )
-      .slice(0, 3)
-      .map(c => c.name);
-
-    const answer = correctNeighbour.name;
-
-    return {
-      country,
-      choices: shuffle([answer, ...wrongOptions]),
-      answer,
-    };
-  }
-
-  // COUNTRY OUTLINE
-  const answer = country.name;
-
-  const options = shuffle(
-    countries.filter(c => c.id !== country.id)
-  )
-    .slice(0, 3)
-    .map(c => c.name);
-
-  return {
-    country,
-    choices: shuffle([answer, ...options]),
-    answer,
-  };
+export function actualMode(mode: Mode, country: Country): QuizMode {
+  if (mode !== 'speed' && mode !== 'survival' && mode !== 'memory') return mode;
+  if (mode === 'memory') return 'flag';
+  return shuffle<QuizMode>(['capital','flag','continent','outline','distance', ...(hasNeighbour(country) ? ['neighbour' as const] : [])])[0];
 }
-
-// MEMORY MATCH CARD
-export interface MemoryCard {
-  id: string;
-  countryId: number;
-  value: string;
-  type: 'name' | 'flag';
-  matched: boolean;
+export function calculateDistance(lat1:number, lon1:number, lat2:number, lon2:number):number {
+  const rad = Math.PI / 180;
+  const a = Math.sin((lat2-lat1)*rad/2)**2 + Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin((lon2-lon1)*rad/2)**2;
+  return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1,a)));
 }
-
-export function createMemoryCards(
-  region: Region,
-  difficulty: Difficulty
-): MemoryCard[] {
-  const available = pool(region, difficulty);
-
-  const pairCount = Math.min(available.length, 6);
-
-  const selected = shuffle(available).slice(0, pairCount);
-
-  const cards: MemoryCard[] = [];
-
-  selected.forEach(country => {
-    cards.push({
-      id: `${country.id}-name`,
-      countryId: country.id,
-      value: country.name,
-      type: 'name',
-      matched: false,
-    });
-
-    cards.push({
-      id: `${country.id}-flag`,
-      countryId: country.id,
-      value: country.code,
-      type: 'flag',
-      matched: false,
-    });
+function uniqueChoices(answer: string, values: string[]) {
+  return shuffle([answer, ...shuffle([...new Set(values)].filter(v=>v!==answer)).slice(0,3)]);
+}
+export function question(country: Country, kind: QuizMode, difficulty: Difficulty = 'Medium'): Question {
+  const sameRegion = countries.filter(c=>c.region===country.region && c.id!==country.id);
+  const other = countries.filter(c=>c.id!==country.id);
+  const distractors = difficulty === 'Hard' || difficulty === 'Expert' ? [...shuffle(sameRegion), ...shuffle(other)] : shuffle(other);
+  const pick = (answer:string, values:string[], prompt?:string, explanation?:string):Question=> ({
+    country, answer, choices: uniqueChoices(answer,values), prompt, explanation
   });
-
-  return shuffle(cards);
+  if (kind==='capital') return pick(country.capital, distractors.slice(0,12).map(c=>c.capital), undefined, country.capital+' is the capital of '+country.name+'.');
+  if (kind==='flag') return pick(country.code, distractors.slice(0,12).map(c=>c.code), undefined, 'The correct flag belongs to '+country.name+'.');
+  if (kind==='continent') return pick(country.region,continents,undefined,country.name+' is classified in '+country.region+' in this atlas.');
+  if (kind==='neighbour') {
+    const ids = adjacentCountryIds(country.id);
+    const valid = other.filter(c=>ids.includes(c.id));
+    if (!valid.length) return question(country,'capital',difficulty);
+    const answer = shuffle(valid)[0];
+    return pick(answer.name, distractors.filter(c=>!ids.includes(c.id)).slice(0,12).map(c=>c.name),undefined,answer.name+' shares a mapped land border with '+country.name+'.');
+  }
+  if (kind==='distance') {
+    const first = featureCenter(country.id)!;
+    const target = shuffle(other.filter(c=>!!featureCenter(c.id)))[0];
+    const second = featureCenter(target.id)!;
+    const distance = Math.max(100, Math.round(calculateDistance(first[1],first[0],second[1],second[0])/100)*100);
+    const format=(n:number)=>n.toLocaleString('en-US')+' km';
+    const values = [...new Set([Math.max(100,Math.round(distance*.45/100)*100), Math.round(distance*.7/100)*100, Math.round(distance*1.35/100)*100, Math.round(distance*1.8/100)*100].filter(n=>n>0 && n<=20000 && n!==distance))];
+    for(let n=100;values.length<3 && n<=20000;n+=700){if(n!==distance&&!values.includes(n)) values.push(n);}
+    return pick(format(distance),values.map(format), 'How far apart are '+country.name+' and '+target.name+'?', 'Approximately '+format(distance)+' between geographic centres, as the crow flies.');
+  }
+  return pick(country.name,distractors.slice(0,12).map(c=>c.name),undefined,country.name+' • '+country.capital+' • '+country.region);
 }
-
-// DISTANCE CALCULATION
-export function calculateDistance(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number
-): number {
-  const earthRadius = 6371;
-
-  const toRadians = (degrees: number) =>
-    (degrees * Math.PI) / 180;
-
-  const dLat = toRadians(lat2 - lat1);
-  const dLon = toRadians(lon2 - lon1);
-
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRadians(lat1)) *
-      Math.cos(toRadians(lat2)) *
-      Math.sin(dLon / 2) ** 2;
-
-  return (
-    earthRadius *
-    2 *
-    Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
-  );
+export interface MemoryCard {id:string;countryId:number;value:string;type:'name'|'flag';matched:boolean}
+export function createMemoryCards(region:Region,difficulty:Difficulty):MemoryCard[]{
+  return shuffle(pool(region,difficulty).slice(0,{Easy:3,Medium:4,Hard:5,Expert:6}[difficulty]).flatMap(c=>[
+    {id:c.id+'-name',countryId:c.id,value:c.name,type:'name' as const,matched:false},
+    {id:c.id+'-flag',countryId:c.id,value:c.code,type:'flag' as const,matched:false}
+  ]));
 }

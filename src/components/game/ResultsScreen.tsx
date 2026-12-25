@@ -1,3 +1,4 @@
+import type { Review } from '../../pages/Game';
 
 import {
   RotateCcw,
@@ -19,6 +20,7 @@ export function ResultsScreen({
   correct,
   total,
   reward,
+  review,
   onRestart,
   onHome,
 }: {
@@ -26,6 +28,7 @@ export function ResultsScreen({
   correct: number;
   total: number;
   reward: GameReward | null;
+  review?: Review[];
   onRestart: () => void;
   onHome: () => void;
 }) {
@@ -168,6 +171,7 @@ export function ResultsScreen({
         <span><TrendingUp size={16} style={{ verticalAlign: 'middle' }} /> {accuracy}% accuracy</span>
       </div>
 
+      {review?.length ? <section className="result-review"><h2>Expedition review</h2>{review.map((item,index)=><div key={index} className={"review-entry "+(item.ok?"":"missed")}><span>{item.ok?"✓":"✗"}</span><div><strong>{item.prompt}</strong><small>Correct answer: {item.answer}</small></div></div>)}</section> : null}
       <div className="result-actions">
         <button className="primary" onClick={onRestart}>
           <RotateCcw /> Play again

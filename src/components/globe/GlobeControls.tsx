@@ -43,8 +43,8 @@ export const GlobeControls = forwardRef<
     const distance = direction.length();
 
     const clampedDistance = Math.max(
-      3.25,
-      Math.min(7.5, distance)
+      2.075,
+      Math.min(10, distance)
     );
 
     direction.setLength(clampedDistance);
@@ -117,9 +117,9 @@ export const GlobeControls = forwardRef<
       enableDamping
       dampingFactor={0.06}
       rotateSpeed={0.65}
-      zoomSpeed={0.8}
-      minDistance={3.25}
-      maxDistance={7.5}
+      zoomSpeed={0.65}
+      minDistance={2.075}
+      maxDistance={10}
       minPolarAngle={0.08}
       maxPolarAngle={Math.PI - 0.08}
       autoRotate={false}

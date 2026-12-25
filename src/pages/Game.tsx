@@ -1,357 +1,51 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-
-import {
-  RotateCcw,
-  ZoomIn,
-  ZoomOut,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
-
-import { Earth } from '../components/globe/Earth';
-import type { GlobeControlsHandle } from '../components/globe/GlobeControls';
-
-import { QuestionPanel } from '../components/game/QuestionPanel';
-import { ScoreBoard } from '../components/game/ScoreBoard';
-import { Timer } from '../components/game/Timer';
-import { AnswerOptions } from '../components/game/AnswerOptions';
-
-import { useGameStore } from '../store/gameStore';
-import { useProgressStore } from '../store/progressStore';
-
-import { pool, question } from '../utils/game';
-
-import {
-  getSoundEnabled,
-  setSoundEnabled,
-  playCorrectSound,
-  playWrongSound,
-} from '../utils/sounds';
-
-const questionModes = [
-  'capital',
-  'flag',
-  'continent',
-  'neighbour',
-  'outline',
-] as const;
-
-export function Game({
-  onFinish,
-}: {
-  onFinish: (result: {
-    score: number;
-    correct: number;
-    total: number;
-  }) => void;
-}) {
-  const { mode, difficulty, region } = useGameStore();
-
-  const discoverCountry = useProgressStore(
-    state => state.discoverCountry
-  );
-
-  const globeRef = useRef<GlobeControlsHandle>(null);
-
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  );
-
-  const finishedRef = useRef(false);
-
-  const [soundOn, setSoundOn] = useState(getSoundEnabled);
-
-  const toggleSound = () => {
-    const next = !soundOn;
-
-    setSoundOn(next);
-    setSoundEnabled(next);
-  };
-
-  const questions = useMemo(
-    () => pool(region, difficulty, mode).slice(0, 10),
-    [region, difficulty, mode]
-  );
-
-  const [idx, setIdx] = useState(0);
-  const [score, setScore] = useState(0);
-  const [correct, setCorrect] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [answered, setAnswered] = useState(0);
-  const [seconds, setSeconds] = useState(45);
-  const [feedback, setFeedback] = useState<string>();
-
-  const country = questions[idx];
-
-  const progress = questions.length
-    ? ((idx + 1) / questions.length) * 100
-    : 0;
-
-  // Generate questions only for supported question modes.
-  const q = useMemo(() => {
-    if (
-      !country ||
-      !questionModes.includes(
-        mode as (typeof questionModes)[number]
-      )
-    ) {
-      return undefined;
-    }
-
-    return question(
-      country,
-      mode as (typeof questionModes)[number]
-    );
-  }, [country, mode]);
-
-  const answer = (ok: boolean) => {
-    if (feedback || finishedRef.current || !country) return;
-
-    setAnswered(a => a + 1);
-
-    setFeedback(
-      ok
-        ? 'Correct — excellent work!'
-        : 'Not quite — here is the correct answer.'
-    );
-
-    if (ok) {
-      playCorrectSound();
-
-      discoverCountry(country.id);
-
-      setCorrect(c => c + 1);
-      setScore(s => s + 100 + streak * 25);
-      setStreak(s => s + 1);
-    } else {
-      playWrongSound();
-
-      setStreak(0);
-    }
-
-    timeoutRef.current = setTimeout(() => {
-      if (idx + 1 >= questions.length) {
-        finishedRef.current = true;
-
-        onFinish({
-          score: score + (ok ? 100 + streak * 25 : 0),
-          correct: correct + (ok ? 1 : 0),
-          total: questions.length,
-        });
-      } else {
-        setIdx(i => i + 1);
-      }
-    }, 1200);
-  };
-
-  useEffect(() => {
-    setSeconds(45);
-    setFeedback(undefined);
-
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, [idx]);
-
-  useEffect(() => {
-    if (feedback || finishedRef.current) return;
-
-    const timer = setInterval(() => {
-      setSeconds(s => Math.max(0, s - 1));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [feedback, idx]);
-
-  useEffect(() => {
-    if (
-      seconds === 0 &&
-      !feedback &&
-      !finishedRef.current
-    ) {
-      answer(false);
-    }
-  }, [seconds, feedback]);
-
-  useEffect(() => {
-    if (!country && !finishedRef.current) {
-      finishedRef.current = true;
-
-      onFinish({
-        score,
-        correct,
-        total: questions.length,
-      });
-    }
-  }, [
-    country,
-    score,
-    correct,
-    questions.length,
-    onFinish,
-  ]);
-
-  const selected = (id: number) => {
-    answer(id === country?.id);
-  };
-
-  const pick = (value: string) => {
-    if (!country || !q) return;
-
-    const correctAnswer =
-      mode === 'capital'
-        ? country.capital
-        : mode === 'flag'
-          ? country.code
-          : mode === 'continent'
-            ? country.region
-            : q.answer;
-
-    answer(value === correctAnswer);
-  };
-
-  if (!country) return null;
-
-  const showOptions = questionModes.includes(
-    mode as (typeof questionModes)[number]
-  );
-
-  return (
-    <main className="game">
-      <header>
-        <span className="brand">GeoSphere</span>
-
-        <ScoreBoard
-          score={score}
-          streak={streak}
-          answered={answered}
-          correct={correct}
-        />
-
-        <Timer seconds={seconds} />
-      </header>
-
-      <div className="question-progress">
-        <div className="progress-info">
-          <span>
-            Question {idx + 1} of {questions.length}
-          </span>
-
-          <span>{Math.round(progress)}%</span>
-        </div>
-
-        <div className="progress-track">
-          <div
-            className="progress-fill"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </div>
-
-      <div className="game-layout">
-        <div className="globe-wrap">
-          <Earth
-            ref={globeRef}
-            highlight={
-              feedback && mode === 'locator'
-                ? country.id
-                : undefined
-            }
-            onCountry={
-              mode === 'locator'
-                ? selected
-                : undefined
-            }
-            reset={0}
-          />
-
-          <div className="globe-tools">
-            <button
-              aria-label="Reset globe"
-              title="Reset globe"
-              onClick={() => globeRef.current?.reset()}
-            >
-              <RotateCcw />
-            </button>
-
-            <button
-              aria-label="Zoom in"
-              title="Zoom in"
-              onClick={() => globeRef.current?.zoomIn()}
-            >
-              <ZoomIn />
-            </button>
-
-            <button
-              aria-label="Zoom out"
-              title="Zoom out"
-              onClick={() => globeRef.current?.zoomOut()}
-            >
-              <ZoomOut />
-            </button>
-
-            <button
-              aria-label={
-                soundOn ? 'Mute sounds' : 'Enable sounds'
-              }
-              title={
-                soundOn ? 'Mute sounds' : 'Enable sounds'
-              }
-              onClick={toggleSound}
-            >
-              {soundOn ? <Volume2 /> : <VolumeX />}
-            </button>
-          </div>
-
-          <div className="globe-caption">
-            DRAG TO ROTATE · SCROLL TO ZOOM
-          </div>
-        </div>
-
-        <aside>
-          <QuestionPanel
-            mode={mode}
-            country={country}
-            index={idx}
-            total={questions.length}
-          />
-
-          {showOptions && q && (
-            <AnswerOptions
-              options={q.choices}
-              mode={mode}
-              onPick={pick}
-              answer={feedback ? q.answer : undefined}
-              disabled={!!feedback}
-            />
-          )}
-
-          <div
-            className={
-              feedback?.startsWith('Correct')
-                ? 'feedback success'
-                : feedback
-                  ? 'feedback fail'
-                  : 'feedback'
-            }
-            style={{
-              fontSize: feedback?.startsWith('Correct')
-                ? '32px'
-                : '16px',
-
-              fontWeight: feedback?.startsWith('Correct')
-                ? 700
-                : 400,
-
-              lineHeight: 1.3,
-            }}
-          >
-            {feedback}
-          </div>
-        </aside>
-      </div>
-    </main>
-  );
+import {useEffect,useMemo,useRef,useState} from 'react';
+import {ArrowLeft,RotateCcw,ZoomIn,ZoomOut,Volume2,VolumeX,CheckCircle2,XCircle,SkipForward,Pause,Play,Compass} from 'lucide-react';
+import {Earth} from '../components/globe/Earth';
+import {AtlasArt} from '../components/globe/AtlasArt';
+import type {GlobeControlsHandle} from '../components/globe/GlobeControls';
+import {ScoreBoard} from '../components/game/ScoreBoard';
+import {Timer} from '../components/game/Timer';
+import {useGameStore} from '../store/gameStore';
+import {useProgressStore} from '../store/progressStore';
+import {pool,question,actualMode,timeLimit,createMemoryCards,type MemoryCard,type QuizMode} from '../utils/game';
+import {getSoundEnabled,setSoundEnabled,playCorrectSound,playWrongSound} from '../utils/sounds';
+import {modes} from './Home';
+export type Review={prompt:string;answer:string;ok:boolean;selected?:string};
+export type GameResult={score:number;correct:number;total:number;review?:Review[]};
+const title:Record<QuizMode,string>={locator:'Locate this country',capital:'What is the capital of',flag:'Which flag belongs to',continent:'Which continent contains',neighbour:'Which country borders',outline:'Identify the silhouette',distance:'Estimate the distance'};
+function FlagImage({code}:{code:string}){const [failed,setFailed]=useState(false);return failed?<span className="flag-fallback">{code.toUpperCase()} flag unavailable</span>:<img src={'https://flagcdn.com/w320/'+code+'.png'} alt="Answer flag" onError={()=>setFailed(true)}/>;}
+export function Game({onFinish,onHome}:{onFinish:(r:GameResult)=>void;onHome:()=>void}){const {mode}=useGameStore();return mode==='memory'?<MemoryGame onFinish={onFinish} onHome={onHome}/>:<QuizGame onFinish={onFinish} onHome={onHome}/>;}
+function QuizGame({onFinish,onHome}:{onFinish:(r:GameResult)=>void;onHome:()=>void}){
+ const {mode,difficulty,region}=useGameStore(),baseLimit=mode==='speed'?60:timeLimit[difficulty];
+ const questions=useMemo(()=>pool(region,difficulty,mode).slice(0,mode==='speed'||mode==='survival'?Infinity:10).map(c=>{const kind=actualMode(mode,c);return {c,kind,q:question(c,kind,difficulty)};}),[mode,region,difficulty]);
+ const [idx,setIdx]=useState(0),[seconds,setSeconds]=useState(baseLimit),[score,setScore]=useState(0),[correct,setCorrect]=useState(0),[streak,setStreak]=useState(0),[paused,setPaused]=useState(false),[sound,setSound]=useState(getSoundEnabled);
+ const [feedback,setFeedback]=useState<Review|null>(null),lock=useRef(false),finished=useRef(false),review=useRef<Review[]>([]),scoreRef=useRef(0),correctRef=useRef(0),streakRef=useRef(0),globe=useRef<GlobeControlsHandle>(null);
+ const item=questions[idx];
+ const finish=()=>{if(finished.current)return;finished.current=true;onFinish({score:scoreRef.current,correct:correctRef.current,total:review.current.length,review:[...review.current]});};
+ const answer=(value?:string)=>{if(!item||lock.current||finished.current||paused)return;lock.current=true;const expected=item.kind==='locator'?String(item.c.id):item.q.answer,ok=value===expected;const entry={prompt:item.kind==='distance'?item.q.prompt!:item.kind==='outline'?'Country silhouette':title[item.kind]+' '+item.c.name,answer:item.kind==='locator'||item.kind==='flag'?item.c.name:item.q.answer,ok,selected:value};review.current.push(entry);setFeedback(entry);
+ if(ok){const gain=100+streakRef.current*25+(mode==='speed'?0:Math.floor(seconds/5)*5);scoreRef.current+=gain;correctRef.current++;streakRef.current++;setScore(scoreRef.current);setCorrect(correctRef.current);setStreak(streakRef.current);useProgressStore.getState().discoverCountry(item.c.id);playCorrectSound();}else{streakRef.current=0;setStreak(0);playWrongSound();}
+ };
+ const advance=()=>{if(!feedback||finished.current)return;if((mode==='survival'&&!feedback.ok)||idx+1>=questions.length||(mode==='speed'&&seconds===0)){finish();return;}lock.current=false;setFeedback(null);setIdx(i=>i+1);if(mode!=='speed')setSeconds(baseLimit);};
+ useEffect(()=>{if(!item)finish();},[item]);
+ useEffect(()=>{if(paused||finished.current||(feedback&&mode!=='speed'))return;const timer=setInterval(()=>setSeconds(s=>Math.max(0,s-1)),1000);return()=>clearInterval(timer);},[paused,mode,mode==='speed'?null:feedback,mode==='speed'?0:idx]);
+ useEffect(()=>{if(seconds!==0||finished.current)return;if(mode==='speed')finish();else if(!lock.current)answer();},[seconds,paused]);
+ useEffect(()=>{if(!feedback||paused)return;const timer=setTimeout(advance,mode==='speed'?500:2500);return()=>clearTimeout(timer);},[feedback,paused,idx]);
+ useEffect(()=>{function key(e:KeyboardEvent){if(e.key==='Escape'){setPaused(p=>!p);return;}if(paused)return;if(e.key==='Enter'&&feedback){advance();return;}const i=Number(e.key)-1;if(item&&item.kind!=='locator'&&!feedback&&i>=0&&i<item.q.choices.length)answer(item.q.choices[i]);}window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[item,feedback,paused,seconds]);
+ if(!item)return null;
+ const prompt=item.kind==='distance'?item.q.prompt:item.kind==='outline'?'Which country is this?':item.c.name,isLocator=item.kind==='locator';
+ return <main className="play-screen"><header className="play-header"><button className="icon-text" onClick={()=>setPaused(true)}><ArrowLeft size={19}/> Exit / pause</button><div className="play-mode"><Compass size={19}/>{modes.find(m=>m.id===mode)?.title}<small>{difficulty} · {region==='All'?'World':region}</small></div><ScoreBoard score={score} streak={streak} answered={review.current.length} correct={correct}/><Timer seconds={seconds}/><button className="icon-button" onClick={()=>{setSound(!sound);setSoundEnabled(!sound)}} aria-label={sound?'Mute sound':'Enable sound'}>{sound?<Volume2/>:<VolumeX/>}</button></header>
+ <div className="play-progress"><span>{mode==='speed'?'Time remaining':mode==='survival'?'Countries survived':'Question '+(idx+1)+' of '+questions.length}</span><div><i style={{width:(mode==='speed'?seconds/60:idx/questions.length)*100+'%'}}/></div><span>{mode==='speed'?correct+' correct':mode==='survival'?correct+' survived':Math.round(idx/questions.length*100)+'%'}</span></div>
+ <section className={'play-layout '+(isLocator?'locator-layout':'quiz-layout')}>{isLocator?<div className="play-globe"><Earth ref={globe} missed={feedback && !feedback.ok && feedback.selected ? Number(feedback.selected) : undefined} highlight={feedback?item.c.id:undefined} onCountry={feedback||paused?undefined:id=>answer(String(id))} reset={0}/><div className="globe-tools"><button title="Reset globe" onClick={()=>globe.current?.reset()}><RotateCcw/></button><button title="Zoom in" onClick={()=>globe.current?.zoomIn()}><ZoomIn/></button><button title="Zoom out" onClick={()=>globe.current?.zoomOut()}><ZoomOut/></button></div><div className="globe-caption">DRAG TO ROTATE · SCROLL / PINCH TO ZOOM · CLICK TO SELECT</div><span className="globe-quality">HIGH DETAIL ATLAS</span></div>:<div className="quiz-art"><AtlasArt countryId={item.kind==='outline'?item.c.id:undefined}/>{item.kind!=='outline'&&<div className="quiz-art-label">WORLD ATLAS</div>}</div>}
+ <aside className="play-question" key={idx}><div className="question-kicker">{title[item.kind]}</div><h1>{prompt}</h1><p>{isLocator?'Rotate and zoom the Earth, then select the correct country.':item.kind==='outline'?'Study the shape and choose its name.':item.kind==='distance'?'Choose the closest approximate distance between geographic centres.':'Choose the correct answer below.'}</p>
+ {!isLocator&&<div className={'answer-list '+(item.kind==='flag'?'flag-options':'')}>{item.q.choices.map((v,i)=><button key={v} disabled={!!feedback||paused} onClick={()=>answer(v)} className={feedback?(v===item.q.answer?'correct-option':v===feedback.selected?'incorrect-option':'muted-option'):''}><span className="answer-key">{i+1}</span>{item.kind==='flag'?<FlagImage code={v}/>:<strong>{v}</strong>}{feedback&&v===item.q.answer&&<CheckCircle2 size={19}/>}</button>)}</div>}
+ {feedback?<div className={'answer-feedback '+(feedback.ok?'is-correct':'is-wrong')} role="status">{feedback.ok?<CheckCircle2/>:<XCircle/>}<div><strong>{feedback.ok?'Excellent!':'Not quite.'}</strong><p>{item.q.explanation||feedback.answer}</p></div><button onClick={advance} className="next-button">Continue <SkipForward size={17}/></button></div>:<button className="skip-button" onClick={()=>answer()}><SkipForward size={16}/> Skip question</button>}</aside></section>
+ {paused&&<div className="modal-backdrop"><div className="pause-dialog" role="dialog" aria-modal="true" aria-label="Expedition paused"><Pause size={32}/><h2>Expedition paused</h2><p>Your current round is paused.</p><button className="primary" onClick={()=>setPaused(false)}><Play size={17}/> Resume</button><button className="secondary" onClick={onHome}>Leave expedition</button></div></div>}</main>;
+}
+function MemoryGame({onFinish,onHome}:{onFinish:(r:GameResult)=>void;onHome:()=>void}){
+ const {region,difficulty}=useGameStore(),[cards,setCards]=useState(()=>createMemoryCards(region,difficulty)),[open,setOpen]=useState<string[]>([]),[attempts,setAttempts]=useState(0),[matches,setMatches]=useState(0),[seconds,setSeconds]=useState(0);
+ const pending=useRef<ReturnType<typeof setTimeout>|null>(null),lock=useRef(false),completed=useRef(false),pairCount=cards.length/2;
+ useEffect(()=>{const timer=setInterval(()=>setSeconds(s=>s+1),1000);return()=>{clearInterval(timer);if(pending.current)clearTimeout(pending.current);};},[]);
+ useEffect(()=>{if(pairCount>0&&matches===pairCount&&!completed.current){completed.current=true;onFinish({score:Math.max(0,matches*200-(attempts-matches)*30),correct:matches,total:attempts});}},[matches,pairCount,attempts]);
+ const flip=(card:MemoryCard)=>{if(lock.current||card.matched||open.includes(card.id))return;if(!open.length){setOpen([card.id]);return;}lock.current=true;const first=cards.find(c=>c.id===open[0])!;setOpen([first.id,card.id]);setAttempts(a=>a+1);const ok=first.countryId===card.countryId;if(ok){playCorrectSound();useProgressStore.getState().discoverCountry(card.countryId);}else playWrongSound();pending.current=setTimeout(()=>{if(ok){setCards(prev=>prev.map(c=>c.countryId===card.countryId?{...c,matched:true}:c));setMatches(m=>m+1);}setOpen([]);lock.current=false;},ok?600:1000);};
+ return <main className="memory-screen"><header className="play-header"><button className="icon-text" onClick={onHome}><ArrowLeft size={18}/> Home</button><div className="play-mode"><Compass/> Memory match</div><div className="memory-stat">{matches}/{pairCount} pairs · {attempts} attempts</div><Timer seconds={seconds}/></header><section className="memory-intro"><h1>Find the matching flag.</h1><p>Turn two cards at a time. Match every country's name with its flag.</p></section><div className="memory-grid">{cards.map(c=>{const shown=c.matched||open.includes(c.id);return <button key={c.id} aria-label={shown?c.type==='name'?c.value:'Flag card':'Hidden card'} className={'memory-card '+(shown?'flipped':'')+(c.matched?' matched':'')} disabled={c.matched} onClick={()=>flip(c)}>{shown?c.type==='flag'?<FlagImage code={c.value}/>:<strong>{c.value}</strong>:<><Compass size={31}/><span>GeoSphere</span></>}{c.matched&&<CheckCircle2 size={16}/>}</button>})}</div></main>;
 }

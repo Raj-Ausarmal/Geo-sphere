@@ -4,8 +4,8 @@ import {
   geoCentroid,
   geoContains,
 } from 'd3-geo';
-import { feature } from 'topojson-client';
-import world from 'world-atlas/countries-50m.json';
+import { feature, neighbors } from 'topojson-client';
+import world from 'world-atlas/countries-10m.json';
 
 type Geo = {
   type: string;
@@ -146,16 +146,15 @@ export function countryName(country: GeoFeature): string {
   return country.properties?.name ?? `Country ${country.id}`;
 }
 
-export function featureCenter(
-  id: number
-): [number, number] | undefined {
-  const country = features.find(
-    item => Number(item.id) === id
-  );
-
-  return country
-    ? geoCentroid(country as any) as [number, number]
-    : undefined;
+const centerCache = new Map<number, [number,number]>();
+export function featureCenter(id:number): [number,number] | undefined {
+  const cached=centerCache.get(id);
+  if(cached) return cached;
+  const country=features.find(item=>Number(item.id)===id);
+  if(!country) return undefined;
+  const center=geoCentroid(country as any) as [number,number];
+  centerCache.set(id,center);
+  return center;
 }
 
 export function linesFor(feature: GeoFeature): number[][][] {
@@ -179,4 +178,11 @@ export function polygonsFor(feature: GeoFeature): number[][][][] {
     : geometry.type === 'MultiPolygon'
       ? geometry.coordinates as number[][][][]
       : [];
+}
+const topologicalCountries = (world as any).objects.countries.geometries;
+const adjacent = neighbors(topologicalCountries);
+const byNumericId = new Map<number, number>(topologicalCountries.map((g:any,i:number)=>[Number(g.id),i]));
+export function adjacentCountryIds(id:number):number[] {
+  const i = byNumericId.get(id);
+  return i === undefined ? [] : adjacent[i].map(j=>Number(topologicalCountries[j].id)).filter(Number.isFinite);
 }

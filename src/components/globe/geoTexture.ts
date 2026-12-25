@@ -1,157 +1,93 @@
-import {
-  geoEquirectangular,
-  geoPath,
-  geoGraticule,
-} from 'd3-geo';
 
 import * as THREE from 'three';
-import { features, type GeoFeature } from './geo';
+import {features, polygonsFor} from './geo';
 
-const width = 2048;
-const height = 1024;
-
-const countryMap = new Map(
-  features.map(country => [Number(country.id), country])
-);
-
-type TextureData = {
-  context: CanvasRenderingContext2D;
-  path: ReturnType<typeof geoPath>;
-};
-
-const textureData = new WeakMap<THREE.CanvasTexture, TextureData>();
-
-function drawCountry(
-  context: CanvasRenderingContext2D,
-  path: ReturnType<typeof geoPath>,
-  country: GeoFeature,
-  active: boolean
-) {
-  context.beginPath();
-  path(country as any);
-
-  if (active) {
-    const gradient = context.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, '#f5d58b');
-    gradient.addColorStop(1, '#d5a34f');
-    context.fillStyle = gradient;
-  } else {
-    context.fillStyle = '#dce9e5';
-  }
-
-  context.fill();
-
-  context.strokeStyle = active
-    ? '#b88b43'
-    : '#527989';
-
-  context.lineWidth = active ? 1.2 : 0.55;
-  context.lineJoin = 'round';
-  context.stroke();
-}
-
-export function createGeoTexture(activeCountryId?: number) {
+// One immutable ID map. Red and green encode ISO number, blue covers land.
+// Changing a selection only changes uniforms, never the atlas pixels.
+let cached: THREE.CanvasTexture | undefined;
+export function createGeoTexture(maxSize: number) {
+  const width = Math.min(8192, maxSize);
+  if (cached?.image.width === width) return cached;
   const canvas = document.createElement('canvas');
-
   canvas.width = width;
-  canvas.height = height;
-
-  const context = canvas.getContext('2d');
-
-  if (!context) {
-    throw new Error('Unable to create globe texture canvas.');
-  }
-
-  const ocean = context.createLinearGradient(0, 0, 0, height);
-
-  ocean.addColorStop(0, '#041b32');
-  ocean.addColorStop(0.25, '#075078');
-  ocean.addColorStop(0.5, '#087fa5');
-  ocean.addColorStop(0.75, '#075078');
-  ocean.addColorStop(1, '#041b32');
-
-  context.fillStyle = ocean;
-  context.fillRect(0, 0, width, height);
-
-  const oceanGlow = context.createRadialGradient(
-    width * 0.5,
-    height * 0.45,
-    50,
-    width * 0.5,
-    height * 0.45,
-    width * 0.55
-  );
-
-  oceanGlow.addColorStop(0, 'rgba(44, 167, 201, 0.16)');
-  oceanGlow.addColorStop(1, 'rgba(0, 15, 35, 0)');
-
-  context.fillStyle = oceanGlow;
-  context.fillRect(0, 0, width, height);
-
-  const projection = geoEquirectangular()
-    .scale(width / (2 * Math.PI))
-    .translate([width / 2, height / 2])
-    .precision(0.4);
-
-  const path = geoPath(projection, context);
-
-  const graticule = geoGraticule().step([15, 15]);
-
-  context.beginPath();
-  path(graticule());
-
-  context.strokeStyle = 'rgba(160, 220, 235, 0.12)';
-  context.lineWidth = 0.7;
-  context.stroke();
-
+  canvas.height = width / 2;
+  const ctx = canvas.getContext('2d', {alpha:false})!;
+  ctx.fillStyle = 'black';
+  ctx.fillRect(0,0,width,width/2);
+  // Unwrap each ring along the shortest longitude path. Repeat across the
+  // seam only where the polygon extends beyond this map's bounds.
+  const scale = width / 360;
   for (const country of features) {
-    drawCountry(
-      context,
-      path,
-      country,
-      Number(country.id) === activeCountryId
-    );
+    const id = Number(country.id) || 0;
+    ctx.fillStyle = 'rgb('+(id%256)+','+Math.floor(id/256)+',255)';
+    for (const polygon of polygonsFor(country)) {
+      const shape = new Path2D();
+      let left = Infinity, right = -Infinity;
+      for (const ring of polygon) {
+        if (ring.length < 3) continue;
+        const anchor = left === Infinity ? ring[0][0] : (left+right)/2;
+        let lon = ring[0][0] + 360*Math.round((anchor-ring[0][0])/360);
+        const start = lon;
+        shape.moveTo((lon+180)*scale,(90-ring[0][1])*scale);
+        left=Math.min(left,lon); right=Math.max(right,lon);
+        for (let i=1;i<ring.length;i++) {
+          const [x,y] = ring[i];
+          lon = x + 360*Math.round((lon-x)/360);
+          left=Math.min(left,lon); right=Math.max(right,lon);
+          shape.lineTo((lon+180)*scale,(90-y)*scale);
+        }
+        // A ring winding around a pole closes along the polar map edge.
+        if (Math.abs(lon-start)>180) {
+          const pole = ring[0][1]<0 ? canvas.height : 0;
+          shape.lineTo((lon+180)*scale,pole);
+          shape.lineTo((start+180)*scale,pole);
+        }
+        shape.closePath();
+      }
+      ctx.fill(shape,'evenodd');
+      if (left < -180 || right > 180) {
+        ctx.save();
+        ctx.translate(left < -180 ? width : -width,0);
+        ctx.fill(shape,'evenodd');
+        ctx.restore();
+      }
+    }
   }
-
   const texture = new THREE.CanvasTexture(canvas);
-
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  texture.needsUpdate = true;
-
-  textureData.set(texture, { context, path });
-
+  texture.minFilter = texture.magFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
+  texture.colorSpace = THREE.NoColorSpace;
+  cached = texture;
   return texture;
 }
 
-export function updateGeoTexture(
-  texture: THREE.CanvasTexture,
-  previousId?: number,
-  nextId?: number
-) {
-  if (previousId === nextId) return;
+export const vertexShader = [
+  'varying vec2 vUv; varying vec3 vNormal; varying vec3 vEye;',
+  'void main(){',
+  ' vUv = uv; vNormal = normalMatrix * normal;',
+  ' vec4 p = modelViewMatrix * vec4(position,1.0);',
+  ' vEye = -p.xyz; gl_Position = projectionMatrix * p;',
+  '}'
+].join('\n');
 
-  const data = textureData.get(texture);
-
-  if (!data) return;
-
-  const { context, path } = data;
-
-  if (previousId !== undefined) {
-    const previousCountry = countryMap.get(previousId);
-
-    if (previousCountry) {
-      drawCountry(context, path, previousCountry, false);
-    }
-  }
-
-  if (nextId !== undefined) {
-    const nextCountry = countryMap.get(nextId);
-
-    if (nextCountry) {
-      drawCountry(context, path, nextCountry, true);
-    }
-  }
-
-  texture.needsUpdate = true;
-}
+export const fragmentShader = [
+  'uniform sampler2D atlas; uniform float selected; uniform float missed;',
+  'varying vec2 vUv; varying vec3 vNormal; varying vec3 vEye;',
+  'void main(){',
+  ' vec3 data = texture2D(atlas,vUv).rgb;',
+  ' float id = floor(data.r*255.0+.5)+256.0*floor(data.g*255.0+.5);',
+  ' vec3 ocean = mix(vec3(.135,.46,.82),vec3(.095,.54,.94),sin(vUv.y*3.14159));',
+  ' vec2 grid = vUv * vec2(24.0,12.0);',
+  ' vec2 d = abs(fract(grid-.5)-.5)/max(fwidth(grid),vec2(.00001));',
+  ' ocean += .055*smoothstep(.01,.1,min(vUv.y,1.0-vUv.y))*(1.0-smoothstep(.0,.85,min(d.x,d.y)));',
+  ' vec3 land = vec3(.43,.81,.36);',
+  ' if(abs(id-selected)<.5) land=vec3(1.0,.68,.055);',
+  ' if(abs(id-missed)<.5) land=vec3(1.0,.105,.075);',
+  ' vec3 n = normalize(vNormal);',
+  ' float light=.88+.12*max(0.0,dot(n,normalize(vec3(-.4,.6,1.0))));',
+  ' vec3 color=mix(ocean,land,data.b)*light;',
+  ' float rim=pow(1.0-clamp(dot(n,normalize(vEye)),0.0,1.0),4.0);',
+  ' gl_FragColor=vec4(color+vec3(.09,.27,.41)*rim,1.0);',
+  ' #include <colorspace_fragment>',
+  '}'
+].join('\n');

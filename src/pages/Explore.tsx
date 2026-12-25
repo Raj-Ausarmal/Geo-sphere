@@ -1,3 +1,4 @@
+import {localProfile} from '../data/localProfile';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
@@ -15,8 +16,8 @@ import {
   Clock3,
   MapPin,
   Globe2,
-  LoaderCircle,
-  AlertCircle,
+
+
   Map,
 } from 'lucide-react';
 
@@ -30,6 +31,7 @@ import { countries } from '../data/countries';
 
 import {
   countryName,
+  featureCenter,
   features,
   type GeoFeature,
 } from '../components/globe/geo';
@@ -56,9 +58,10 @@ export function Explore({
     useState<CountryEncyclopedia | null>(null);
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+
 
   const requestId = useRef(0);
+  const [retry, setRetry] = useState(0);
 
   const selectedFeature = useMemo(
     () =>
@@ -72,14 +75,12 @@ export function Explore({
     ? countryName(selectedFeature)
     : undefined;
 
-  const selectedDetails = countries.find(
-    item => item.id === selectedId
-  );
+  const selectedDetails = useMemo(()=>selectedId === undefined ? undefined : localProfile(selectedId),[selectedId]);
 
   useEffect(() => {
     if (selectedId === undefined) {
       setDetails(null);
-      setError('');
+
       setLoading(false);
       return;
     }
@@ -87,7 +88,7 @@ export function Explore({
     const currentRequest = ++requestId.current;
 
     setDetails(null);
-    setError('');
+
     setLoading(true);
 
     getCountryDetails(selectedId)
@@ -96,13 +97,7 @@ export function Explore({
           setDetails(data);
         }
       })
-      .catch(() => {
-        if (requestId.current === currentRequest) {
-          setError(
-            'Unable to load country information. Please check your internet connection and try again.'
-          );
-        }
-      })
+      .catch(() => { /* Keep the built-in profile visible. */ })
       .finally(() => {
         if (requestId.current === currentRequest) {
           setLoading(false);
@@ -112,7 +107,7 @@ export function Explore({
     return () => {
       requestId.current++;
     };
-  }, [selectedId]);
+  }, [selectedId, retry]);
 
   const results = useMemo(() => {
     const value = query.trim().toLowerCase();
@@ -129,10 +124,12 @@ export function Explore({
       .slice(0, 7);
   }, [query]);
 
-  const chooseCountry = (country: GeoFeature) => {
+  const chooseCountry = (country: GeoFeature, focus = true) => {
     const id = Number(country.id);
 
+    setDetails(null);
     setSelectedId(id);
+    if (focus) { const center = featureCenter(id); if (center) globeRef.current?.focusOn(...center); }
     setQuery(countryName(country));
     setSearchOpen(false);
   };
@@ -163,7 +160,7 @@ export function Explore({
 
         <div className="explore-heading">
           <Compass size={17} />
-          WORLD EXPLORER
+          WORLD EXPLORER · 2.1.3
         </div>
 
         <span className="explore-hint">
@@ -185,7 +182,7 @@ export function Explore({
               );
 
               if (country) {
-                chooseCountry(country);
+                chooseCountry(country, false);
               }
             }}
             reset={0}
@@ -327,9 +324,9 @@ export function Explore({
             <div className="country-detail">
 
               <div className="country-identity">
-                {details?.flag ? (
+                {(details?.flag || selectedDetails?.code) ? (
                   <img
-                    src={details.flag}
+                    src={details?.flag || "https://flagcdn.com/w320/"+selectedDetails?.code+".png"}
                     alt={`${selectedName} flag`}
                   />
                 ) : (
@@ -352,32 +349,17 @@ export function Explore({
                 </div>
               </div>
 
-              {loading && (
-                <div className="encyclopedia-loading">
-                  <LoaderCircle size={22} className="loading-icon" />
-                  <span>Loading country information...</span>
+              {!details && selectedDetails && <>
+                <div className="country-section-heading"><Globe2 size={15}/> ATLAS OVERVIEW</div>
+                <div className="country-facts">
+                  {selectedDetails.capital && <div className="country-fact"><span>Capital</span><strong>{selectedDetails.capital}</strong></div>}
+                  {selectedDetails.region && <div className="country-fact"><span>Region</span><strong>{selectedDetails.region}</strong></div>}
+                  {selectedDetails.extra.map(([label,value])=><div key={label} className="country-fact"><span>{label}</span><strong>{value}</strong></div>)}
+                  {selectedDetails.center && <div className="country-fact"><span>Geographic centre</span><strong>{selectedDetails.center}</strong></div>}
                 </div>
-              )}
-
-              {error && (
-                <div className="encyclopedia-error">
-                  <AlertCircle size={20} />
-
-                  <div>
-                    <strong>Information unavailable</strong>
-                    <p>{error}</p>
-
-                    <button
-                      onClick={() =>
-                        setSelectedId(id => id)
-                      }
-                    >
-                      Retry
-                    </button>
-                  </div>
-                </div>
-              )}
-
+                <div className="country-information"><div className="country-info-row"><MapPin size={17}/><div><span>Mapped land neighbours</span><strong>{selectedDetails.borders.join(', ') || 'None on this map'}</strong></div></div></div>
+                <div className="atlas-source">Built-in atlas {loading ? '· Checking for extra details…' : <button onClick={()=>setRetry(n=>n+1)}>Retry online details</button>}</div>
+              </>}
               {details && !loading && (
                 <>
                   <div className="country-section-heading">

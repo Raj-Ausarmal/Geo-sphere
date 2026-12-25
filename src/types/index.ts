@@ -33,4 +33,6 @@ export interface Question {
   country: Country;
   choices: string[];
   answer: string;
+  prompt?: string;
+  explanation?: string;
 }
