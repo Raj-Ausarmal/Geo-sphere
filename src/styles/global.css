@@ -1165,3 +1165,400 @@ button,select,input{font:inherit}button:focus-visible,select:focus-visible,input
 .explore-page .country-fact strong,.explore-page .country-info-row strong{color:#12394e;line-height:1.5}
 .atlas-source{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;color:#486676;font-size:12px;margin-top:18px}
 .atlas-source button,.explore-page .explore-search button{background:#e1f2f6;color:#12556a;padding:7px 10px;border-radius:8px;border:0}
+/* GEOSPHERE COMPETITIVE ARENA */
+
+.competitive-launch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border: 1px solid #ffc65a;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffd875, #f5a623);
+  color: #302000;
+  font-weight: 800;
+  font-size: 14px;
+  transition: all 0.25s ease;
+  box-shadow: 0 6px 25px #f5a62325;
+}
+
+.competitive-launch:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 30px #f5a62355;
+}
+
+.competitive-page {
+  min-height: 100dvh;
+  background:
+    radial-gradient(
+      ellipse at 20% 0%,
+      #183755,
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse at 90% 30%,
+      #183d38,
+      transparent 45%
+    ),
+    #081321;
+  color: #f1f7ff;
+  padding: 30px 20px 70px;
+}
+
+.competitive-container {
+  max-width: 850px;
+  margin: auto;
+}
+
+.comp-heading {
+  text-align: center;
+  margin: 35px 0;
+}
+
+.comp-heading > svg,
+.comp-results > svg {
+  display: block;
+  margin: 0 auto;
+  animation: trophyFloat 3s ease-in-out infinite;
+}
+
+.comp-heading h1,
+.comp-results h1 {
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 800;
+  letter-spacing: -1.8px;
+  margin: 15px 0 8px;
+}
+
+.competitive-page p {
+  color: #a7bccf;
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+.competitive-card {
+  background: rgba(19, 37, 56, 0.94);
+  border: 1px solid #30465c;
+  border-radius: 22px;
+  padding: 28px;
+  margin: 20px 0;
+  box-shadow: 0 15px 45px #00000020;
+  animation: arenaEntrance 0.4s ease;
+}
+
+.competitive-card h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+
+.comp-input {
+  width: 100%;
+  padding: 16px;
+  border: 1px solid #39536c;
+  border-radius: 12px;
+  background: #0c1c2c;
+  color: white;
+  margin: 20px 0 12px;
+  outline: none;
+  font-size: 16px;
+}
+
+.comp-input:focus {
+  border-color: #65e8b9;
+  box-shadow: 0 0 0 3px #65e8b920;
+}
+
+.comp-primary {
+  width: 100%;
+  background: linear-gradient(135deg, #72efc4, #32c99c);
+  color: #06271e;
+  padding: 16px;
+  border: none;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  transition: all 0.2s ease;
+}
+
+.comp-primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px #32c99c30;
+}
+
+.comp-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #14283b;
+  border: 1px solid #355069;
+  padding: 11px 16px;
+  border-radius: 10px;
+  color: #dbeafe;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.comp-back:hover {
+  border-color: #65e8b9;
+}
+
+.competitive-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.competitive-top > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+}
+
+.combo-label {
+  color: #fbbf24;
+}
+
+.comp-progress {
+  height: 8px;
+  background: #293e52;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 22px 0 32px;
+}
+
+.comp-progress > div {
+  height: 100%;
+  background: linear-gradient(90deg, #61edbb, #4da9ff);
+  border-radius: 20px;
+  transition: width 0.35s ease;
+}
+
+.comp-options {
+  display: grid;
+  gap: 12px;
+  margin: 25px 0;
+}
+
+.comp-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  background: #192f45;
+  border: 1px solid #39536b;
+  padding: 16px;
+  color: #eff6ff;
+  border-radius: 13px;
+  text-align: left;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.comp-option > span {
+  display: grid;
+  place-items: center;
+  width: 33px;
+  height: 33px;
+  flex-shrink: 0;
+  background: #28435c;
+  border-radius: 9px;
+}
+
+.comp-option:hover:not(:disabled) {
+  border-color: #69e6b7;
+  transform: translateX(4px);
+  background: #203e50;
+}
+
+.comp-correct {
+  background: #124a38;
+  border-color: #43e5a0;
+  color: #abffd5;
+}
+
+.comp-wrong {
+  background: #502936;
+  border-color: #fb7185;
+  color: #ffb4bd;
+}
+
+.comp-muted {
+  opacity: 0.45;
+}
+
+.comp-feedback {
+  display: grid;
+  gap: 15px;
+  animation: arenaEntrance 0.25s ease;
+}
+
+.comp-error {
+  color: #fda4af !important;
+  margin-bottom: 15px;
+}
+
+.leaderboard-row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 17px 5px;
+  border-bottom: 1px solid #2d4358;
+}
+
+.leaderboard-row:last-child {
+  border-bottom: none;
+}
+
+.leader-position {
+  width: 40px;
+  font-size: 23px;
+  text-align: center;
+}
+
+.leader-name {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+
+.leader-name small {
+  font-size: 12px;
+}
+
+.leader-score {
+  color: #72efc4;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.rank-grid,
+.comp-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin: 22px 0;
+}
+
+.rank-grid > div,
+.comp-stat-grid > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px 8px;
+  border-radius: 14px;
+  background: #0d2032;
+  border: 1px solid #2b4359;
+  text-align: center;
+  min-width: 0;
+}
+
+.rank-grid strong {
+  font-size: 14px;
+}
+
+.rank-grid small,
+.comp-stat-grid small {
+  color: #9cb3c8;
+  font-size: 12px;
+}
+
+.comp-results {
+  text-align: center;
+}
+
+.comp-results .comp-back {
+  margin-top: 15px;
+}
+
+.comp-score {
+  font-size: clamp(58px, 9vw, 88px);
+  font-weight: 800;
+  letter-spacing: -3px;
+  color: #69e6b7;
+  margin-top: 20px;
+  animation: scorePop 0.5s ease;
+}
+
+.comp-stat-grid svg {
+  color: #69e6b7;
+}
+
+.comp-stat-grid strong {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+@keyframes trophyFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes arenaEntrance {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scorePop {
+  from {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (max-width: 620px) {
+  .competitive-page {
+    padding: 18px 14px 50px;
+  }
+
+  .competitive-card {
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .rank-grid,
+  .comp-stat-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .competitive-card h2 {
+    font-size: 21px;
+  }
+
+  .leader-score {
+    font-size: 15px;
+  }
+}

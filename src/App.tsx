@@ -1,19 +1,24 @@
+import { useState } from "react";
 
-import { useState } from 'react';
+import { Home } from "./pages/Home";
+import { Game, type GameResult } from "./pages/Game";
+import { Explore } from "./pages/Explore";
+import { Competitive } from "./pages/Competitive";
 
-import { Home } from './pages/Home';
-import { Game, type GameResult } from './pages/Game';
-import { Explore } from './pages/Explore';
+import { ResultsScreen } from "./components/game/ResultsScreen";
+import { useProgressStore } from "./store/progressStore";
 
-import { ResultsScreen } from './components/game/ResultsScreen';
-import { useProgressStore } from './store/progressStore';
+import type { GameReward } from "./store/progressStore";
 
-import type { GameReward } from './store/progressStore';
-
-type Screen = 'home' | 'explore' | 'game' | 'results';
+type Screen =
+  | "home"
+  | "explore"
+  | "game"
+  | "results"
+  | "competitive";
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('home');
+  const [screen, setScreen] = useState<Screen>("home");
 
   const [result, setResult] = useState<GameResult>({
     score: 0,
@@ -23,32 +28,45 @@ export default function App() {
 
   const [reward, setReward] = useState<GameReward | null>(null);
 
-  if (screen === 'home') {
+  function navigate(next: Screen) {
+    window.scrollTo(0, 0);
+    setScreen(next);
+  }
+
+  if (screen === "competitive") {
+    return (
+      <Competitive onBack={() => navigate("home")} />
+    );
+  }
+
+  if (screen === "home") {
     return (
       <Home
-        onStart={() => setScreen('game')}
-        onExplore={() => setScreen('explore')}
+        onStart={() => navigate("game")}
+        onExplore={() => navigate("explore")}
+        onCompetitive={() => navigate("competitive")}
       />
     );
   }
 
-  if (screen === 'explore') {
-    return <Explore onHome={() => setScreen('home')} />;
+  if (screen === "explore") {
+    return <Explore onHome={() => navigate("home")} />;
   }
 
-  if (screen === 'results') {
+  if (screen === "results") {
     return (
       <ResultsScreen
         {...result}
         reward={reward}
-        onRestart={() => setScreen('game')}
-        onHome={() => setScreen('home')}
+        onRestart={() => navigate("game")}
+        onHome={() => navigate("home")}
       />
     );
   }
 
   return (
-    <Game onHome={() => setScreen('home')}
+    <Game
+      onHome={() => navigate("home")}
       onFinish={nextResult => {
         setResult(nextResult);
 
@@ -57,7 +75,7 @@ export default function App() {
           .recordGame(nextResult);
 
         setReward(nextReward);
-        setScreen('results');
+        navigate("results");
       }}
     />
   );
