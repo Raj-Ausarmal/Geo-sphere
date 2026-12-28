@@ -21,7 +21,7 @@ import {
   Map,
 } from 'lucide-react';
 
-import { Earth } from '../components/globe/Earth';
+import { AtlasEarth } from '../components/globe/AtlasEarth';
 
 import type {
   GlobeControlsHandle,
@@ -173,7 +173,7 @@ export function Explore({
           className="explore-globe"
           aria-label="Interactive 3D globe"
         >
-          <Earth
+          <AtlasEarth
             ref={globeRef}
             highlight={selectedId}
             onCountry={id => {
@@ -185,7 +185,6 @@ export function Explore({
                 chooseCountry(country, false);
               }
             }}
-            reset={0}
           />
 
           <div className="globe-tools explore-globe-tools">
@@ -220,9 +219,7 @@ export function Explore({
             </button>
           </div>
 
-          <div className="globe-caption">
-            DRAG TO ROTATE · SCROLL TO ZOOM · CLICK A COUNTRY
-          </div>
+
         </section>
 
         <aside className="explore-panel">
