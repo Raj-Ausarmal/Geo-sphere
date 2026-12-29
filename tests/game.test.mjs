@@ -18,3 +18,29 @@ test('quiz modes generate exactly four unique options including answer',()=>{for
 test('distance uses great circle measurement',()=>{assert.equal(calculateDistance(0,0,0,0),0);assert.ok(Math.abs(calculateDistance(0,0,0,90)-10007.5)<1);assert.ok(Number.isFinite(calculateDistance(0,0,0,180)));});
 test('memory cards form proper name and flag pairs at all levels',()=>{for(const difficulty of ['Easy','Medium','Hard','Expert']){const cards=createMemoryCards('All',difficulty);assert.equal(cards.length%2,0);for(const c of cards){const other=cards.filter(x=>x.countryId===c.countryId);assert.equal(other.length,2);assert.notEqual(other[0].type,other[1].type);}}});
 test('mixed modes generate implemented question types',()=>{for(const mode of ['survival','speed'])for(let i=0;i<30;i++)assert.ok(['capital','flag','continent','outline','distance','neighbour'].includes(actualMode(mode,india)));});
+
+// Exercise the actual world polygons and projection instead of the quiz pool stub.
+test('locator resolves ground points across hemispheres and the date line', async () => {
+  const source = stripTypeScriptTypes(loadText('../src/components/globe/geo.ts'))
+    .replace("countries-10m.json';", "countries-10m.json' with {type:'json'};")
+    .replace(/from '([^']+)'/g, (_, name) => 'from '+JSON.stringify(import.meta.resolve(name)));
+  const {featureAt,lonLatToVector}=await import(asModule(source));
+  // Before normalization an ocean click cached Maldives for all future answers.
+  assert.equal(featureAt(0,0),undefined);
+  assert.equal(Number(featureAt(73.7005,4.4517)?.id),462);
+  assert.equal(Number(featureAt(78,21)?.id),356);
+  assert.equal(featureAt(-130,0),undefined);
+  // A miss in round one must not affect the next two answers.
+  const attempts = [[124,-53,-11],[840,-99,39],[76,-53,-11]];
+  assert.deepEqual(attempts.map(([target,x,y]) => Number(featureAt(x,y)?.id) === target),
+    [false,true,true]);
+  const samples=[[78,21,356],[-99,39,840],[-53,-11,76],[95,34,156],
+    [10,51,276],[137,-23,36],[105,65,643],[-110,55,124],[2,46,250],
+    [178.45,-18.1,242],[-179.98,67,643]];
+  for (const [lon,lat,id] of samples) {
+    const p=lonLatToVector(lon,lat,2).normalize();
+    const hit=featureAt(Math.atan2(-p.z,p.x)*180/Math.PI,Math.asin(p.y)*180/Math.PI);
+    assert.equal(Number(hit?.id),id,lon+','+lat);
+  }
+  assert.equal(featureAt(0,0),undefined);
+});

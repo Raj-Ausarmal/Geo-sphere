@@ -1,4 +1,4 @@
-import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import {
   forwardRef,
   useLayoutEffect, useRef,
@@ -93,10 +93,7 @@ function CountryBorders() {
 }
 
 const sphere = new THREE.Sphere(new THREE.Vector3(),2);
-const pickSphere: THREE.Mesh['raycast'] = function(this: THREE.Mesh,raycaster,hits) {
-  const point = raycaster.ray.intersectSphere(sphere,new THREE.Vector3());
-  if (point) hits.push({point,distance:point.distanceTo(raycaster.ray.origin),object:this});
-};
+
 
 function GlobeScene({highlight, missed, onCountry, reset, controlsRef}: EarthProps & {
   controlsRef: React.Ref<GlobeControlsHandle>;
@@ -115,47 +112,75 @@ function GlobeScene({highlight, missed, onCountry, reset, controlsRef}: EarthPro
     invalidate();
   },[highlight,missed,uniforms,invalidate]);
 
-  const getCountry = (
-    e: ThreeEvent<MouseEvent | PointerEvent>
-  ) => {
-    const p = e.point.clone().normalize();
+  const camera = useThree(state => state.camera);
+  const canvas = useThree(state => state.gl.domElement);
+  const handler = useRef(onCountry);
+  useLayoutEffect(() => { handler.current = onCountry; }, [onCountry]);
 
-    const lat = THREE.MathUtils.radToDeg(
-      Math.asin(p.y)
-    );
-
-    const lon =
-      THREE.MathUtils.radToDeg(
-        Math.atan2(p.z, -p.x)
-      ) - 180;
-
-    return featureAt(
-      ((lon + 540) % 360) - 180,
-      lat
-    );
-  };
-
-  const click = (e: ThreeEvent<MouseEvent>) => {
-    e.stopPropagation();
-
-    // Ignore mouse movements that were actually drags.
-    if (!onCountry || e.delta > 5) {
-      return;
-    }
-
-    const country = getCountry(e);
-
-    if (country && Number.isFinite(Number(country.id))) {
-      playCountryClick();
-      onCountry?.(Number(country.id));
-    }
-  };
+  const enabled = !!onCountry;
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const raycaster = new THREE.Raycaster();
+    let tap: { pointer: number; x: number; y: number; limit: number; id: number } | undefined;
+    const cancel = () => { tap = undefined; };
+    const down = (event: PointerEvent) => {
+      cancel();
+      if (!event.isPrimary || event.button !== 0) return;
+      // Pick the displayed frame before OrbitControls starts rotating the camera.
+      const rect = canvas.getBoundingClientRect();
+      const screen = new THREE.Vector2(
+        2 * (event.clientX - rect.left) / rect.width - 1,
+        1 - 2 * (event.clientY - rect.top) / rect.height
+      );
+      raycaster.setFromCamera(screen, camera);
+      const point = raycaster.ray.intersectSphere(sphere, new THREE.Vector3());
+      if (!point) return;
+      point.normalize();
+      const country = featureAt(
+        THREE.MathUtils.radToDeg(Math.atan2(-point.z, point.x)),
+        THREE.MathUtils.radToDeg(Math.asin(THREE.MathUtils.clamp(point.y, -1, 1)))
+      );
+      const id = Number(country?.id);
+      if (Number.isFinite(id)) {
+        tap = {pointer:event.pointerId, x:event.clientX, y:event.clientY,
+          limit:event.pointerType === 'touch' ? 5 : 2, id};
+      }
+    };
+    const move = (event: PointerEvent) => {
+      if (tap && (event.pointerId !== tap.pointer ||
+          Math.hypot(event.clientX - tap.x, event.clientY - tap.y) > tap.limit)) cancel();
+    };
+    const up = (event: PointerEvent) => {
+      move(event);
+      if (!tap) return;
+      const id = tap.id;
+      cancel();
+      if (handler.current) {
+        playCountryClick();
+        handler.current(id);
+      }
+    };
+    canvas.addEventListener('pointerdown', down, true);
+    canvas.addEventListener('pointermove', move, true);
+    canvas.addEventListener('pointerup', up, true);
+    canvas.addEventListener('pointercancel', cancel);
+    canvas.addEventListener('lostpointercapture', cancel);
+    canvas.addEventListener('wheel', cancel);
+    return () => {
+      canvas.removeEventListener('pointerdown', down, true);
+      canvas.removeEventListener('pointermove', move, true);
+      canvas.removeEventListener('pointerup', up, true);
+      canvas.removeEventListener('pointercancel', cancel);
+      canvas.removeEventListener('lostpointercapture', cancel);
+      canvas.removeEventListener('wheel', cancel);
+    };
+  }, [camera, canvas, enabled]);
 
   return (
     <>
       <color attach="background" args={['#183b55']} />
 
-      <mesh onClick={click} raycast={pickSphere}>
+      <mesh>
         <sphereGeometry args={[2, 256, 160]} />
         <shaderMaterial ref={material} uniforms={uniforms} vertexShader={vertexShader} fragmentShader={fragmentShader} />
       </mesh>

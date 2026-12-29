@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  geoArea,
   geoBounds,
   geoCentroid,
   geoContains,
@@ -28,6 +29,17 @@ export const features = (
     features: GeoFeature[];
   }
 ).features;
+
+// A reversed island ring describes the rest of the globe to d3-geo.
+// Normalize each polygon before computing bounds, centroids or hits.
+// No individual country polygon in this atlas covers over a hemisphere.
+for (const country of features) {
+  for (const coordinates of polygonsFor(country)) {
+    if (geoArea({type: 'Polygon', coordinates}) > 2 * Math.PI) {
+      for (const ring of coordinates) ring.reverse();
+    }
+  }
+}
 
 const GRID_SIZE = 10;
 const LON_CELLS = 36;
@@ -88,8 +100,6 @@ for (const bounds of countryBounds) {
   }
 }
 
-let lastCountry: GeoFeature | undefined;
-
 const normalizeLongitude = (lon: number) =>
   ((lon + 180) % 360 + 360) % 360 - 180;
 
@@ -113,13 +123,6 @@ export function featureAt(lon: number, lat: number) {
 
   const normalizedLon = normalizeLongitude(lon);
 
-  if (
-    lastCountry &&
-    geoContains(lastCountry as any, [normalizedLon, lat])
-  ) {
-    return lastCountry;
-  }
-
   const lonIndex = Math.min(
     LON_CELLS - 1,
     Math.floor((normalizedLon + 180) / GRID_SIZE)
@@ -133,13 +136,9 @@ export function featureAt(lon: number, lat: number) {
   const candidates =
     spatialGrid.get(gridKey(lonIndex, latIndex)) ?? [];
 
-  const found = candidates.find(country =>
+  return candidates.find(country =>
     geoContains(country as any, [normalizedLon, lat])
   );
-
-  lastCountry = found;
-
-  return found;
 }
 
 export function countryName(country: GeoFeature): string {
