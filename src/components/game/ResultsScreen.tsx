@@ -1,6 +1,9 @@
-import type { Review } from '../../pages/Game';
+import { useState } from 'react';
+import { QuizGame, type Review } from '../../pages/Game';
 
 import {
+  CheckCircle2,
+  XCircle,
   RotateCcw,
   Home,
   Trophy,
@@ -32,6 +35,27 @@ export function ResultsScreen({
   onRestart: () => void;
   onHome: () => void;
 }) {
+  const [practising, setPractising] = useState(false);
+  const [remaining, setRemaining] = useState<Review[] | null>(null);
+  const missed = review?.filter(entry => !entry.ok) ?? [];
+  const queue = remaining ?? missed;
+
+  function showResults() {
+    setPractising(false);
+    window.scrollTo(0, 0);
+  }
+
+  if (practising) {
+    return <QuizGame
+      practice={queue.map(entry => entry.item)}
+      onHome={showResults}
+      onFinish={result => {
+        setRemaining(result.review?.filter(entry => !entry.ok) ?? []);
+        showResults();
+      }}
+    />;
+  }
+
   const accuracy = total > 0
     ? Math.round((correct / total) * 100)
     : 0;
@@ -171,7 +195,33 @@ export function ResultsScreen({
         <span><TrendingUp size={16} style={{ verticalAlign: 'middle' }} /> {accuracy}% accuracy</span>
       </div>
 
-      {review?.length ? <section className="result-review"><h2>Expedition review</h2>{review.map((item,index)=><div key={index} className={"review-entry "+(item.ok?"":"missed")}><span>{item.ok?"✓":"✗"}</span><div><strong>{item.prompt}</strong><small>Correct answer: {item.answer}</small></div></div>)}</section> : null}
+      {missed.length > 0 && (
+        <section className="result-review" aria-label="Missed questions">
+          <h2>{queue.length ? 'Practise your mistakes' : 'All caught up!'}</h2>
+          <p>{queue.length
+            ? 'Retry the questions you missed at your own pace. Your original score and XP stay the same.'
+            : 'You answered every missed question correctly in practice.'}</p>
+          {!!queue.length && (
+            <button className="primary" onClick={() => {
+              window.scrollTo(0, 0);
+              setPractising(true);
+            }}>
+              <RotateCcw size={17}/> Retry {queue.length} missed {queue.length === 1 ? 'question' : 'questions'}
+            </button>
+          )}
+        </section>
+      )}
+      {!!review?.length && (
+        <section className="result-review">
+          <h2>Expedition review</h2>
+          {review.map((entry,index) => (
+            <div key={index} className={'review-entry '+(entry.ok?'':'missed')}>
+              {entry.ok ? <CheckCircle2 aria-label="Correct" size={18}/> : <XCircle aria-label="Missed" size={18}/>}
+              <div><strong>{entry.prompt}</strong><small>Correct answer: {entry.answer}</small></div>
+            </div>
+          ))}
+        </section>
+      )}
       <div className="result-actions">
         <button className="primary" onClick={onRestart}>
           <RotateCcw /> Play again
