@@ -44,3 +44,36 @@ test('locator resolves ground points across hemispheres and the date line', asyn
   }
   assert.equal(featureAt(0,0),undefined);
 });
+
+const challengeSource = stripTypeScriptTypes(loadText('../src/utils/challenge.ts'))
+  .replace("'../data/countries'", JSON.stringify(countryUrl))
+  .replace("'../components/globe/geo'", JSON.stringify(geoUrl))
+  .replace("'./game'", JSON.stringify(asModule(utilSource)));
+const {dailyQuestions,streak,hints,updateMastery}=await import(asModule(challengeSource));
+test('daily quiz is repeatable with ten unique countries and rotates each day',()=>{
+  const round=dailyQuestions(20800);
+  assert.deepEqual(round,dailyQuestions(20800));
+  assert.notDeepEqual(round,dailyQuestions(20801));
+  assert.equal(new Set(round.map(item=>item.c.id)).size,10);
+  for(const {q} of round) assert.ok(q.choices.includes(q.answer));
+});
+test('streak counts zero scores, allows today to be pending and resets after gaps',()=>{
+  const log={10:3,12:7,13:0};
+  assert.equal(streak(log,13),2);
+  assert.equal(streak(log,14),2);
+  assert.equal(streak(log,15),0);
+});
+test('clues avoid directly giving the requested geographic fact',()=>{
+  for(const kind of ['capital','continent','neighbour','locator','outline','distance','flag']){
+    const q=question(india,kind);
+    const clues=hints({c:india,kind,q});
+    assert.ok(clues.length);
+    if(['capital','continent','neighbour'].includes(kind)) assert.ok(clues.every(s=>!s.includes(q.answer)));
+  }
+});
+test('mastery folds correct and missed answers without mutating old records',()=>{
+  const old={356:{hits:1,attempts:2}};
+  const item={c:india};
+  assert.deepEqual(updateMastery(old,[{item,ok:false},{item,ok:true}])[356],{hits:2,attempts:4});
+  assert.equal(old[356].attempts,2);
+});

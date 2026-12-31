@@ -152,7 +152,9 @@ const levels: Difficulty[] = [
 // HOME COMPONENT PROPERTIES
 // ==========================================
 
+import {ExplorerHub} from '../components/ExplorerHub';
 interface HomeProps {
+  onDaily: (date:number)=>void;
   onStart: () => void;
   onExplore: () => void;
   onCompetitive: () => void;
@@ -163,6 +165,7 @@ interface HomeProps {
 // ==========================================
 
 export function Home({
+  onDaily,
   onStart,
   onExplore,
   onCompetitive,
@@ -353,6 +356,7 @@ export function Home({
           </div>
         </section>
 
+        <ExplorerHub onDaily={onDaily}/>
         {/* PLAYER PROFILE */}
 
         <section className="profile-strip">
@@ -361,12 +365,12 @@ export function Home({
 
           <div className="profile-identity">
             <div className="avatar">
-              <Compass size={28} />
+              {profile.avatar}
             </div>
 
             <div>
               <small>
-                YOUR EXPLORER RANK
+                {profile.explorer} · RANK
               </small>
 
               <strong>

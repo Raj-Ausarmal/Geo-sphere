@@ -3,10 +3,10 @@ import { featureCenter, features, adjacentCountryIds } from '../components/globe
 import type { Country, Difficulty, Question, Region, Mode } from '../types';
 
 export type QuizMode = 'locator' | 'capital' | 'flag' | 'continent' | 'neighbour' | 'outline' | 'distance';
-export const shuffle = <T,>(items: T[]): T[] => {
+export const shuffle = <T,>(items: T[], random = Math.random): T[] => {
   const result = [...items];
   for (let i = result.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;
@@ -33,15 +33,16 @@ export function calculateDistance(lat1:number, lon1:number, lat2:number, lon2:nu
   const a = Math.sin((lat2-lat1)*rad/2)**2 + Math.cos(lat1*rad)*Math.cos(lat2*rad)*Math.sin((lon2-lon1)*rad/2)**2;
   return 6371 * 2 * Math.asin(Math.sqrt(Math.min(1,a)));
 }
-function uniqueChoices(answer: string, values: string[]) {
-  return shuffle([answer, ...shuffle([...new Set(values)].filter(v=>v!==answer)).slice(0,3)]);
+function uniqueChoices(answer: string, values: string[], random: () => number) {
+  return shuffle([answer, ...shuffle([...new Set(values)].filter(v=>v!==answer),random).slice(0,3)],random);
 }
-export function question(country: Country, kind: QuizMode, difficulty: Difficulty = 'Medium'): Question {
+export function question(country: Country, kind: QuizMode, difficulty: Difficulty = 'Medium', random = Math.random): Question {
+  const mix = <T,>(list:T[]) => shuffle(list, random);
   const sameRegion = countries.filter(c=>c.region===country.region && c.id!==country.id);
   const other = countries.filter(c=>c.id!==country.id);
-  const distractors = difficulty === 'Hard' || difficulty === 'Expert' ? [...shuffle(sameRegion), ...shuffle(other)] : shuffle(other);
+  const distractors = difficulty === 'Hard' || difficulty === 'Expert' ? [...mix(sameRegion), ...mix(other)] : mix(other);
   const pick = (answer:string, values:string[], prompt?:string, explanation?:string):Question=> ({
-    country, answer, choices: uniqueChoices(answer,values), prompt, explanation
+    country, answer, choices: uniqueChoices(answer,values,random), prompt, explanation
   });
   if (kind==='capital') return pick(country.capital, distractors.slice(0,12).map(c=>c.capital), undefined, country.capital+' is the capital of '+country.name+'.');
   if (kind==='flag') return pick(country.code, distractors.slice(0,12).map(c=>c.code), undefined, 'The correct flag belongs to '+country.name+'.');
@@ -49,13 +50,13 @@ export function question(country: Country, kind: QuizMode, difficulty: Difficult
   if (kind==='neighbour') {
     const ids = adjacentCountryIds(country.id);
     const valid = other.filter(c=>ids.includes(c.id));
-    if (!valid.length) return question(country,'capital',difficulty);
-    const answer = shuffle(valid)[0];
+    if (!valid.length) return question(country,'capital',difficulty,random);
+    const answer = mix(valid)[0];
     return pick(answer.name, distractors.filter(c=>!ids.includes(c.id)).slice(0,12).map(c=>c.name),undefined,answer.name+' shares a mapped land border with '+country.name+'.');
   }
   if (kind==='distance') {
     const first = featureCenter(country.id)!;
-    const target = shuffle(other.filter(c=>!!featureCenter(c.id)))[0];
+    const target = mix(other.filter(c=>!!featureCenter(c.id)))[0];
     const second = featureCenter(target.id)!;
     const distance = Math.max(100, Math.round(calculateDistance(first[1],first[0],second[1],second[0])/100)*100);
     const format=(n:number)=>n.toLocaleString('en-US')+' km';

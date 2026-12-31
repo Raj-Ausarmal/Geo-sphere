@@ -3,6 +3,9 @@ import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { countries } from '../data/countries';
 
+import type { Review } from '../pages/Game';
+import { streak, updateMastery, type Mastery, type DailyLog } from '../utils/challenge';
+
 export const LEVELS = [
   { level: 1, title: 'Novice Explorer', xp: 0 },
   { level: 2, title: 'Explorer', xp: 500 },
@@ -55,6 +58,11 @@ export type GameReward = {
 };
 
 type ProgressState = {
+  explorer: string;
+  avatar: string;
+  mastery: Mastery;
+  daily: DailyLog;
+  draft?: {day:number; review:Review[]};
   totalXP: number;
   gamesPlayed: number;
   correctAnswers: number;
@@ -64,6 +72,8 @@ type ProgressState = {
   discoveredCountryIds: number[];
 
   recordGame: (result: {
+    day?: number;
+    review?: Review[];
     score: number;
     correct: number;
     total: number;
@@ -79,6 +89,10 @@ type ProgressState = {
 export const useProgressStore = create<ProgressState>()(
   persist(
     (set, get) => ({
+      explorer: 'Explorer',
+      avatar: '🧭',
+      mastery: {},
+      daily: {},
       totalXP: 0,
       gamesPlayed: 0,
       correctAnswers: 0,
@@ -153,13 +167,24 @@ export const useProgressStore = create<ProgressState>()(
 
       recordGame: result => {
         const previous = get();
+        const {day,review = []} = result;
+        const daily = {...previous.daily};
+        let bonus = 0;
+        if (day !== undefined) {
+          if (day in daily || result.total !== 10) {
+            const {level} = getLevelInfo(previous.totalXP);
+            return {xpEarned:0,totalXP:previous.totalXP,level,leveledUp:false,newAchievements:[]};
+          }
+          daily[day] = result.correct;
+          bonus = 25 * Math.min(7, streak(daily,day));
+        }
         const oldLevel = getLevelInfo(previous.totalXP).level;
 
         const isPerfect =
           result.total > 0 && result.correct === result.total;
 
         const xpEarned =
-          result.score + 100 + (isPerfect ? 300 : 0);
+          result.score + bonus + 100 + (isPerfect ? 300 : 0);
 
         const totalXP = previous.totalXP + xpEarned;
         const gamesPlayed = previous.gamesPlayed + 1;
@@ -184,6 +209,9 @@ export const useProgressStore = create<ProgressState>()(
 
         set({
           totalXP,
+          daily,
+          draft: day === previous.draft?.day ? undefined : previous.draft,
+          mastery: updateMastery(previous.mastery,review),
           gamesPlayed,
           correctAnswers,
           totalQuestions: previous.totalQuestions + result.total,

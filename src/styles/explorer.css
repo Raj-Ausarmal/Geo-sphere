@@ -1,0 +1,33 @@
+.explorer-hub {margin: 0 0 18px; color:#f3fafb}
+.daily-box,.hub-panel,.hub-actions button {background:#102237;border:1px solid #2b485f;border-radius:18px;padding:22px}
+.daily-box,.hub-actions,.avatar-picker,.map-key,.daily-box strong,.daily-share,.hub-actions button {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.daily-box {justify-content:space-between;gap:22px;background:radial-gradient(ellipse at top left,#16534f,transparent 65%),#102237;padding:25px 30px}
+.daily-box small,.smart-clue,.hub-actions button[aria-expanded=true] {color:#83f4d2}
+.daily-box small {font:700 12px monospace;letter-spacing:1px}
+.daily-box h2,.hub-panel h2 {font-size:clamp(21px,3vw,30px);font-weight:800;margin:4px 0}
+.daily-box p,.hub-panel p {color:#bfd5dc;font-size:14px;margin:6px 0}
+.daily-box strong svg {color:#ffc575}
+.daily-week {display:flex;gap:6px;margin-top:8px}
+.daily-week span {font-size:11px;color:#b5ced8;text-align:center}
+.daily-week b {margin-top:4px;display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:#213c54;color:white}
+.daily-week .played b {background:#62edc8;color:#052a29}
+.daily-week span:last-child b {outline:1px solid #62edc8}
+.daily-share {max-width:100%;overflow-wrap:anywhere;flex-direction:column}
+.hub-actions {margin:10px 0}
+.hub-actions button {flex:1 1 260px;justify-content:center;padding:14px;font-weight:700;font-size:14px;overflow-wrap:anywhere}
+.hub-actions button:hover,.avatar-picker button:hover,.hub-actions button[aria-expanded=true],.avatar-picker button[aria-pressed=true] {border-color:#62edc8;background:#153e43}
+.hub-panel label {margin:20px 0 6px}
+.hub-panel input,.hub-panel select,.avatar-picker button,.smart-clue button {color:#efffff;background:#0c1d30;padding:10px 13px;border:1px solid #39596c;border-radius:12px;max-width:100%;margin-right:12px}
+.avatar-picker {margin:16px 0}
+.avatar-picker button {font-size:22px;margin:0}
+.hub-panel svg {display:block;width:100%;max-width:960px;margin:14px auto;background:#091b2d;border-radius:15px}
+.map-key {font-size:13px;margin:16px 0}
+.map-key i {display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.smart-clue {display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;font-size:13px}
+.smart-clue button {color:inherit;padding:8px 12px}
+@media(max-width:700px){
+ .daily-box,.hub-panel {padding:16px}
+ .daily-box .primary,.hub-panel select {width:100%;margin:0 0 8px}
+ .daily-week {gap:4px}
+ .daily-week b {width:min(29px,8vw);height:min(29px,8vw)}
+}

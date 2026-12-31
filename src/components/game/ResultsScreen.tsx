@@ -18,7 +18,9 @@ import {
   type GameReward,
 } from '../../store/progressStore';
 
+import {ShareDaily} from '../ExplorerHub';
 export function ResultsScreen({
+  day,
   score,
   correct,
   total,
@@ -27,6 +29,7 @@ export function ResultsScreen({
   onRestart,
   onHome,
 }: {
+  day?: number;
   score: number;
   correct: number;
   total: number;
@@ -223,9 +226,9 @@ export function ResultsScreen({
         </section>
       )}
       <div className="result-actions">
-        <button className="primary" onClick={onRestart}>
+        {day!==undefined ? <ShareDaily day={day} correct={correct}/> : <button className="primary" onClick={onRestart}>
           <RotateCcw /> Play again
-        </button>
+        </button>}
 
         <button className="secondary" onClick={onHome}>
           <Home /> Home

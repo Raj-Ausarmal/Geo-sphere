@@ -20,6 +20,7 @@ type Screen =
 export default function App() {
   const [screen, setScreen] = useState<Screen>("home");
 
+  const [day, setDay] = useState<number>();
   const [result, setResult] = useState<GameResult>({
     score: 0,
     correct: 0,
@@ -42,7 +43,8 @@ export default function App() {
   if (screen === "home") {
     return (
       <Home
-        onStart={() => navigate("game")}
+        onStart={() => { setDay(undefined); navigate("game"); }}
+        onDaily={date => { setDay(date); navigate("game"); }}
         onExplore={() => navigate("explore")}
         onCompetitive={() => navigate("competitive")}
       />
@@ -65,7 +67,7 @@ export default function App() {
   }
 
   return (
-    <Game
+    <Game day={day}
       onHome={() => navigate("home")}
       onFinish={nextResult => {
         setResult(nextResult);
